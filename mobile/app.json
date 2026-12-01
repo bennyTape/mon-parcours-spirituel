@@ -7,8 +7,15 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#ffffff" },
-    "ios": { "supportsTablet": true, "bundleIdentifier": "app.monparcoursspirituel" },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.monparcoursspirituel"
+    },
     "android": {
       "package": "app.monparcoursspirituel",
       "adaptiveIcon": {
@@ -18,11 +25,25 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
-    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "asyncRoutes": false
+        }
+      ],
       "expo-secure-store",
-      ["expo-local-authentication", { "faceIDPermission": "Déverrouiller Mon Parcours Spirituel avec Face ID." }]
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Déverrouiller Mon Parcours Spirituel avec Face ID."
+        }
+      ]
     ]
   }
 }

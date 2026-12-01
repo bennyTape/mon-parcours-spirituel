@@ -49,7 +49,7 @@ mobile/
 | Stockage | `localStorage` | `AsyncStorage` (préfixe `mps.v1.`, écritures sérialisées) |
 | Code PIN | non | haché (SHA-256 + sel) dans `SecureStore`, verrouillage au retour d'arrière-plan |
 | Biométrie | non | `expo-local-authentication` (optionnelle, après PIN) |
-| PDF | jsPDF (vectoriel) | HTML → `expo-print` (A4 595×842) → feuille de partage (`expo-sharing`) |
+| PDF | jsPDF (vectoriel) | Téléphone : HTML → `expo-print` (A4 595×842) → feuille de partage (`expo-sharing`). Web : jsPDF, comme la version web d'origine (`src/pdf/savePdf.web.js`) |
 | Graphiques | Recharts | SVG maison (`react-native-svg`), toucher pour voir les valeurs |
 
 Nom du fichier PDF : `Compte_rendu_spirituel_Nom_Prenom_Mois_Annee.pdf` (copie renommée avant le partage).
