@@ -121,3 +121,45 @@ export const STATUS = {
   complete: { label: 'Complété', tone: 'blue' },
   transmis: { label: 'Transmis', tone: 'gold' },
 }
+
+// Rubriques proposées dans les courbes de l'historique (ordre de la maquette, couleur fixe par rubrique).
+export const CHART_METRICS = [
+  { key: 'priere_seul', name: 'Prière' },
+  { key: 'lecture', name: 'Lecture biblique' },
+  { key: 'evangelisation', name: 'Évangélisation' },
+  { key: 'meditation', name: 'Méditation' },
+  { key: 'reunion_prieres', name: 'Réunion de prières' },
+  { key: 'culte_familial', name: 'Culte familial' },
+]
+
+// Libellés courts pour les listes de choix.
+export const SHORT_LABEL = {
+  priere_seul: 'Prière seul', priere_autres: 'Prière en groupe', priere_conjoint: 'Prière en couple', meditation: 'Méditation',
+  lecture: 'Lecture biblique', litterature: 'Littérature', evangelisation: 'Évangélisation', repentance: 'Repentance',
+  bapteme: 'Baptême', retraite: 'Retraite', rencontre_faiseur: 'Rencontre accompagnateur', rencontre_disciple: 'Rencontre disciple',
+  jeune_partiel: 'Jeûne partiel', jeune_complet: 'Jeûne complet', reunion_prieres: 'Réunion de prières',
+  reunion_enseignement: 'Enseignement', reunion_adoration: 'Adoration', reunion_dirigeants: 'Dirigeants',
+  ministere_conseils: 'Conseils', ministere_visites: 'Visites', culte_familial: 'Culte familial', sommeil: 'Sommeil',
+  ecole_dimanche: 'École du dimanche',
+}
+
+// Libellés du formulaire, numérotés comme la fiche (11a, 11b…), formulés comme la maquette.
+const FORM_NAME = {
+  rencontre_faiseur: 'Rencontre avec le faiseur de disciple', rencontre_disciple: 'Rencontre avec un disciple',
+  jeune_partiel: 'Jeûne partiel', jeune_complet: 'Jeûne complet',
+  reunion_prieres: 'Réunion de prières', reunion_enseignement: "Réunion d'enseignement",
+  reunion_adoration: "Réunion d'adoration", reunion_dirigeants: 'Réunion dirigeants / anciens',
+  don_dime: 'Dîme et offrandes', don_autres: 'Autres dons', ministere_conseils: 'Conseils', ministere_visites: 'Visites',
+}
+export const FORM_LABEL = (() => {
+  const out = {}
+  const count = {}
+  for (const r of ALL_ROWS) count[r.num] = (count[r.num] || 0) + 1
+  const seen = {}
+  for (const r of ALL_ROWS) {
+    const i = seen[r.num] = (seen[r.num] || 0) + 1
+    const code = count[r.num] > 1 ? `${r.num}${'abcd'[i - 1]}` : `${r.num}`
+    out[r.id] = `${code}. ${FORM_NAME[r.id] || r.label}`
+  }
+  return out
+})()

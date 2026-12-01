@@ -23,11 +23,12 @@ export function validateProfile(p) {
   return errors
 }
 
-export default function ProfileFields({ value, onChange, errors = {} }) {
+export default function ProfileFields({ value, onChange, errors = {}, keys }) {
+  const fields = keys ? keys.map((k) => PROFILE_FIELDS.find((f) => f.k === k)) : PROFILE_FIELDS
   return (
-    <View style={{ gap: 14 }}>
-      {PROFILE_FIELDS.map((f) => (
-        <Field key={f.k} label={f.label} required={REQUIRED_PROFILE.includes(f.k)} optional={!REQUIRED_PROFILE.includes(f.k)} error={errors[f.k]}>
+    <View style={{ gap: 17 }}>
+      {fields.map((f) => (
+        <Field key={f.k} label={f.label} required={REQUIRED_PROFILE.includes(f.k)} error={errors[f.k]}>
           <Input
             invalid={!!errors[f.k]}
             value={String(value[f.k] ?? '')}

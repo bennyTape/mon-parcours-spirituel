@@ -8,10 +8,10 @@ import { saveFile } from '../utils/saveFile'
 // reproduisant la fiche papier : en-tête, informations du disciple, tableau des
 // 18 rubriques sur 4 semaines (Nb / Tm) + totaux, informations spéciales, besoin de prière.
 
-const BLUE = [47, 94, 160]
-const BLUE_LIGHT = [234, 241, 251]
-const GOLD = [196, 154, 44]
-const INK = [33, 41, 54]
+const BLUE = [28, 78, 121]
+const BLUE_LIGHT = [234, 243, 248]
+const GOLD = [192, 146, 59]
+const INK = [38, 52, 61]
 
 const cell = (v) => (v === null || v === undefined || v === '' ? '' : String(v))
 

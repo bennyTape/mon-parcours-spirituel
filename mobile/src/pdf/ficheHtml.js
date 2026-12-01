@@ -61,27 +61,27 @@ export function buildFicheHtml(report, { blank = false, includeAmounts = false, 
 @page { size: A4; margin: 0 }
 * { box-sizing: border-box }
 html, body { margin: 0; padding: 0; background: #fff }
-body { width: ${A4.width}px; padding: 24px 28px 30px; font-family: Helvetica, Arial, sans-serif; color: #212936; font-size: 8px; line-height: 1.25 }
-.gold { height: 2.4px; background: #c49a2c; margin-bottom: 8px }
-h1 { margin: 0; text-align: center; color: #2f5ea0; font-size: 12.5px; letter-spacing: .01em }
+body { width: ${A4.width}px; padding: 24px 28px 30px; font-family: Helvetica, Arial, sans-serif; color: #26343d; font-size: 8px; line-height: 1.25 }
+.gold { height: 2.4px; background: #c0923b; margin-bottom: 8px }
+h1 { margin: 0; text-align: center; color: #1c4e79; font-size: 12.5px; letter-spacing: .01em }
 .month { text-align: center; font-weight: 700; font-size: 10px; margin: 4px 0 2px }
 .demo { text-align: center; color: #c83c3c; font-size: 7.5px; font-weight: 700 }
 .info { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3px 10px; margin: 8px 0 6px; font-size: 8px }
-.info b { color: #2f5ea0 }
+.info b { color: #1c4e79 }
 table { width: 100%; border-collapse: collapse; table-layout: fixed }
-th, td { border: .5px solid #becadc; padding: 2px 2px; vertical-align: middle }
-th { background: #2f5ea0; color: #fff; font-size: 7px }
-th.g { background: #c49a2c }
+th, td { border: .5px solid #cdd8e0; padding: 2px 2px; vertical-align: middle }
+th { background: #1c4e79; color: #fff; font-size: 7px }
+th.g { background: #c0923b }
 th .sub { font-weight: 400; font-size: 6.3px }
 td.c { text-align: center }
 td.l { text-align: left; padding-left: 4px }
 td.par { font-weight: 700 }
-tr.sec td { background: #eaf1fb; color: #2f5ea0; font-weight: 700; font-size: 7px }
-td.tot { background: #fcf7e8; font-weight: 700 }
+tr.sec td { background: #eaf3f8; color: #1c4e79; font-weight: 700; font-size: 7px }
+td.tot { background: #fbf4e6; font-weight: 700 }
 col.n { width: 6% } col.a { width: 33% } col.s { width: 6.7% } col.t1 { width: 6.5% } col.t2 { width: 8.2% }
 .legend { font-style: italic; color: #646e7d; font-size: 6.6px; margin: 4px 0 6px }
-.box { border: .5px solid #becadc; border-radius: 4px; padding: 5px 7px; min-height: 38px; margin-bottom: 6px; white-space: pre-wrap; word-wrap: break-word }
-.box b { color: #2f5ea0; font-size: 8.5px; display: block; margin-bottom: 2px }
+.box { border: .5px solid #cdd8e0; border-radius: 4px; padding: 5px 7px; min-height: 38px; margin-bottom: 6px; white-space: pre-wrap; word-wrap: break-word }
+.box b { color: #1c4e79; font-size: 8.5px; display: block; margin-bottom: 2px }
 .sign { display: flex; gap: 16px; margin-top: 12px; font-size: 8px }
 .sign div { flex: 1; display: flex; gap: 6px; align-items: flex-end }
 .sign span { flex: 1; border-bottom: .5px solid #999; height: 10px }

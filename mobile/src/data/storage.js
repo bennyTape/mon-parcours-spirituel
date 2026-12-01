@@ -87,7 +87,12 @@ export const repo = {
   importReports(list) {
     return serial(async () => {
       const all = await read('reports', [])
-      for (const r of list) if (!all.some((x) => x.year === r.year && x.month === r.month)) all.push({ ...r, id: uid() })
+      for (const r of list) {
+        if (all.some((x) => x.year === r.year && x.month === r.month)) continue
+        // Date de modification plausible : le 25 du mois concerné (fiches d'exemple).
+        const when = r.updatedAt || new Date(r.year, r.month - 1, 25, 20, 0).toISOString()
+        all.push({ ...r, id: uid(), updatedAt: when, createdAt: r.createdAt || when })
+      }
       await write('reports', all)
     })
   },

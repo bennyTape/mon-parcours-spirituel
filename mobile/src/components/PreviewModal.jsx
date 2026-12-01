@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react'
 import { Platform, View } from 'react-native'
 import { WebView } from 'react-native-webview'
 import { useApp } from '../store'
-import { Button, Notice, Sheet, SwitchRow, T } from './ui'
+import { Button, DemoPill, Notice, Sheet, SwitchRow, T } from './ui'
 import { buildFicheHtml, A4 } from '../pdf/ficheHtml'
 import { downloadPdf } from '../pdf/savePdf'
-import { fileName, missingRequired } from '../data/calc'
+import { fileName, missingRequired, monthLabel } from '../data/calc'
 import { repo } from '../data/storage'
 import { C } from '../theme'
 
@@ -27,7 +27,7 @@ export default function PreviewModal({ report, visible, onClose }) {
       if (name && report.id) {
         await repo.saveReport({ ...report, downloadedAt: new Date().toISOString() })
         await refresh()
-        toast('Fiche prête : choisissez où l\'enregistrer', 'FileDown')
+        toast('Fiche prête : choisissez où l\'enregistrer')
       }
     } catch (e) {
       toast(e?.message || 'Échec de la génération du PDF', 'CircleAlert')
@@ -35,18 +35,18 @@ export default function PreviewModal({ report, visible, onClose }) {
   }
 
   return (
-    <Sheet visible={visible} full title="Aperçu de la fiche" icon="Eye" onClose={onClose}
-      footer={<Button icon="Download" loading={busy} onPress={download}>Télécharger ma fiche (PDF)</Button>}>
+    <Sheet visible={visible} full eyebrow="Aperçu de la fiche" title={report ? monthLabel(report.month, report.year) : 'Fiche vierge'} onClose={onClose}
+      headerRight={<Button size="sm" icon="Download" loading={busy} onPress={download} label="Télécharger ma fiche en PDF">Télécharger</Button>}>
       <View style={{ flex: 1 }}>
-        <View style={{ padding: 12, gap: 8 }}>
-          {missing.length > 0 && <Notice tone="warn" icon="CircleAlert">Informations obligatoires manquantes : nom, prénoms et église locale.</Notice>}
-          {report.demo ? <Notice tone="warn" icon="Database">Fiche de démonstration : le PDF portera la mention « Données de démonstration ».</Notice> : null}
+        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6, gap: 8, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#dfe7ea' }}>
+          {missing.length > 0 && <Notice tone="gold" icon="CircleAlert">Informations obligatoires manquantes : nom, prénoms et église locale.</Notice>}
+          {report.demo ? <DemoPill>Fiche de démonstration : le PDF le mentionne</DemoPill> : null}
           <SwitchRow value={includeAmounts} onChange={setIncludeAmounts} label="Inclure les montants des dons" desc="Désactivé par défaut : ces montants sont confidentiels." />
-          <T size={11.5} muted>{fileName(report)} · A4</T>
+          <T size={11.5} color={C.faint}>{fileName(report)} · A4</T>
         </View>
         <View
           onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}
-          style={{ flex: 1, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: '#eef1f6', overflow: 'hidden' }}
+          style={{ flex: 1, backgroundColor: '#f2f5f6', overflow: 'hidden' }}
         >
           {Platform.OS === 'web'
             ? (boxW > 0 && (

@@ -1,196 +1,109 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { View } from 'react-native'
-import { router } from 'expo-router'
 import { useApp } from '../../store'
 import Screen from '../../components/Screen'
-import { Button, Card, Chip, Empty, H1, H2, Icon, Notice, Row, Segmented, Select, T } from '../../components/ui'
-import { BarChartBox, INDICATOR_COLOR, LineChartBox, SERIES } from '../../components/charts'
-import { CHARTABLE_ROWS, INDICATORS, ROW_BY_ID, rowFullLabel } from '../../data/rubriques'
-import { formatMinutes, indicatorTotals, monthKey, monthLabel, monthShort, rowTmMinutes, rowTotals, totalTimeMinutes } from '../../data/calc'
-import { C } from '../../theme'
+import { Chip, DemoPill, Empty, Icon, Notice, PageTitle, Panel, Row, SectionHeading, Select, SummaryCard, T } from '../../components/ui'
+import { BarChart, LineChart, TimeBars } from '../../components/charts'
+import { CHART_METRICS, CHARTABLE_ROWS, MONTHS, SHORT_LABEL } from '../../data/rubriques'
+import { monthKey, monthShort, rowTmMinutes, rowTotals, totalTimeMinutes } from '../../data/calc'
+import { C, CHART_COLORS } from '../../theme'
 
-const h1 = (min) => Math.round((min / 60) * 10) / 10
-
-function Stat({ icon, value, label }) {
-  return (
-    <Card style={{ width: '48.5%', gap: 6, padding: 14 }}>
-      <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.blue50, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={18} color={C.blue} />
-      </View>
-      <T bold size={21}>{value}</T>
-      <T muted size={12.5}>{label}</T>
-    </Card>
-  )
-}
+const hm = (min) => `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`
+const TIME_ROWS = ['priere_seul', 'meditation', 'lecture', 'evangelisation', 'reunion_prieres']
+const COLOR = Object.fromEntries(CHART_METRICS.map((m, i) => [m.key, CHART_COLORS[i]]))
 
 export default function History() {
   const { reports } = useApp()
-  const sorted = useMemo(() => [...reports].sort((a, b) => monthKey(a) - monthKey(b)), [reports])
-  const keys = useMemo(() => sorted.map(monthKey), [sorted])
-  const sig = keys.join(',')
+  const nowY = new Date().getFullYear()
+  const years = useMemo(() => {
+    const min = Math.min(nowY, ...reports.map((r) => r.year))
+    return Array.from({ length: nowY - min + 1 }, (_, i) => min + i)
+  }, [reports, nowY])
+  const [fromYear, setFromYear] = useState(null)
+  const from = fromYear ?? years[0]
+  const [selected, setSelected] = useState(CHART_METRICS.slice(0, 3).map((m) => m.key))
+  const [barRow, setBarRow] = useState('meditation')
 
-  const [from, setFrom] = useState(keys[0])
-  const [to, setTo] = useState(keys[keys.length - 1])
-  const [metric, setMetric] = useState('nb')
-  const [sel, setSel] = useState(['priere', 'meditation', 'lecture', 'evangelisation', 'reunions'])
-  const [cmpMonths, setCmpMonths] = useState(keys.slice(-3))
-  const [a, setA] = useState(keys[keys.length - 2])
-  const [b, setB] = useState(keys[keys.length - 1])
-  const [detail, setDetail] = useState('lecture')
-  const [table, setTable] = useState(false)
+  const filtered = useMemo(() => reports.filter((r) => r.year >= from).sort((a, b) => monthKey(a) - monthKey(b)), [reports, from])
+  const totalMin = filtered.reduce((a, r) => a + totalTimeMinutes(r), 0)
+  const followed = CHARTABLE_ROWS.filter((row) => filtered.some((r) => rowTotals(r, row.id).nb > 0)).length
+  const hasDemo = filtered.some((r) => r.demo)
 
-  // Resynchronise les filtres quand les données changent (chargement, suppression…)
-  useEffect(() => {
-    setFrom(keys[0]); setTo(keys[keys.length - 1]); setCmpMonths(keys.slice(-3)); setA(keys[keys.length - 2]); setB(keys[keys.length - 1])
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig])
-
-  if (sorted.length < 2) {
-    return (
-      <Screen>
-        <H1>Historique et graphiques</H1>
-        <Card>
-          <Empty icon="ChartLine" title="Historique insuffisant"
-            text={sorted.length === 0
-              ? "Aucun compte rendu enregistré pour l'instant. Les graphiques utilisent uniquement vos données réelles."
-              : 'Un seul compte rendu est enregistré. Il en faut au moins deux pour observer une évolution.'}
-            action={<Button icon="FilePlus" onPress={() => router.push('/nouveau')}>Remplir un compte rendu</Button>} />
-        </Card>
-        <Notice icon="Info">Astuce : chargez des données de démonstration depuis les Paramètres pour découvrir les graphiques.</Notice>
-      </Screen>
-    )
-  }
-
-  const lo = Math.min(from ?? keys[0], to ?? keys.at(-1)), hi = Math.max(from ?? keys[0], to ?? keys.at(-1))
-  const inRange = sorted.filter((r) => monthKey(r) >= lo && monthKey(r) <= hi)
-  const byKey = Object.fromEntries(sorted.map((r) => [monthKey(r), r]))
-  const unit = metric === 'nb' ? '' : 'h'
-  const val = (r, ind) => { const t = indicatorTotals(r, ind); return metric === 'nb' ? t.nb : h1(t.minutes) }
-  const monthOpts = sorted.map((r) => [monthKey(r), monthLabel(r.month, r.year)])
-  const toggle = (arr, set, v, max) => set(arr.includes(v) ? arr.filter((x) => x !== v) : max && arr.length >= max ? arr : [...arr, v])
-
-  const selInds = INDICATORS.filter((i) => sel.includes(i.id))
-  const lineSeries = selInds.map((i) => ({ key: i.id, name: i.label, color: INDICATOR_COLOR[i.id] }))
-  const lineData = inRange.map((r) => ({ label: monthShort(r.month, r.year), ...Object.fromEntries(selInds.map((i) => [i.id, val(r, i)])) }))
-
-  const cmpReports = cmpMonths.filter((k) => byKey[k]).sort().map((k) => byKey[k])
-  const barSeries = cmpReports.map((r, i) => ({ key: String(monthKey(r)), name: monthShort(r.month, r.year), color: SERIES[i] }))
-  const barData = selInds.map((ind) => ({ label: ind.short, ...Object.fromEntries(cmpReports.map((r) => [String(monthKey(r)), val(r, ind)])) }))
-
-  const totalMin = inRange.reduce((s, r) => s + totalTimeMinutes(r), 0)
-  const prayerMin = inRange.reduce((s, r) => s + indicatorTotals(r, INDICATORS[0]).minutes, 0)
-  const hasTime = totalMin > 0
-
-  const dRow = ROW_BY_ID[detail]
-  const detailNb = inRange.map((r) => ({ label: monthShort(r.month, r.year), nb: rowTotals(r, detail).nb }))
-  const detailTm = inRange.map((r) => ({ label: monthShort(r.month, r.year), tm: dRow.tmUnit === 'h' ? rowTotals(r, detail).tm : h1(rowTmMinutes(r, detail)) }))
-
-  const A = byKey[a], B = byKey[b]
+  const toggle = (k) => setSelected((cur) => (cur.includes(k) ? (cur.length > 1 ? cur.filter((x) => x !== k) : cur) : [...cur.slice(-4), k]))
+  const series = CHART_METRICS.filter((m) => selected.includes(m.key)).map((m) => ({ ...m, color: COLOR[m.key] }))
+  const lineData = filtered.map((r) => ({
+    label: monthShort(r.month, r.year), full: `${MONTHS[r.month - 1]} ${r.year}`,
+    ...Object.fromEntries(series.map((s) => [s.key, rowTotals(r, s.key).nb])),
+  }))
+  const barData = filtered.slice(-6).map((r) => ({ label: monthShort(r.month, r.year).split(' ')[0], value: rowTotals(r, barRow).nb }))
+  const timeItems = TIME_ROWS.map((k) => ({ key: k, label: SHORT_LABEL[k], minutes: filtered.reduce((a, r) => a + rowTmMinutes(r, k), 0) }))
 
   return (
     <Screen>
-      <View>
-        <H1>Historique et graphiques</H1>
-        <T muted size={13.5}>Pour observer vos habitudes au fil des mois — sans note ni jugement.</T>
+      <PageTitle eyebrow="Observer sans juger" title="Historique & évolution" desc="Ces graphiques reflètent uniquement les activités que vous avez enregistrées.">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: C.greenNote, alignSelf: 'flex-start', marginTop: 10 }}>
+          <Icon name="ShieldCheck" size={18} color={C.greenText} />
+          <View>
+            <T w="s" size={12} color={C.greenText} lh={16}>Données privées</T>
+            <T size={11} color="#75958c" lh={15}>Visibles par vous uniquement</T>
+          </View>
+        </View>
+      </PageTitle>
+
+      {/* Période (.filter-bar) */}
+      <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, padding: 12, backgroundColor: '#fff', gap: 10 }}>
+        <Row gap={8}>
+          <Icon name="CalendarDays" size={18} color="#475569" />
+          <T w="m" size={14} color="#475569">Période</T>
+        </Row>
+        <Select label="Période" value={from} onChange={setFromYear} options={years.map((y) => [y, `Depuis ${y}`])} />
+        <T size={12} color="#94a3b8">{filtered.length} mois avec des données</T>
       </View>
 
-      {sorted.some((r) => r.demo) ? <Notice tone="warn" icon="Database">Les graphiques incluent des données de démonstration.</Notice> : null}
+      {hasDemo ? <DemoPill>Les graphiques incluent des données de démonstration</DemoPill> : null}
 
-      <Card style={{ gap: 12 }}>
-        <Row align="flex-start">
-          <View style={{ flex: 1, gap: 4 }}><T size={13} bold>Du</T><Select label="Du" value={lo} onChange={setFrom} options={monthOpts} /></View>
-          <View style={{ flex: 1, gap: 4 }}><T size={13} bold>Au</T><Select label="Au" value={hi} onChange={setTo} options={monthOpts} /></View>
-        </Row>
-        <View style={{ gap: 6 }}>
-          <T size={13} bold>Mesure</T>
-          <Segmented value={metric} onChange={setMetric} options={[['nb', 'Nombre (Nb)'], ['tm', 'Temps (heures)']]} />
+      <View style={{ gap: 14 }}>
+        <SummaryCard icon="FileText" tone="blue" label="Mois suivis" value={String(filtered.length)} />
+        <SummaryCard icon="Clock3" tone="gold" label="Temps total renseigné (hors sommeil)" value={hm(totalMin)} />
+        <SummaryCard icon="Activity" tone="green" label="Rubriques suivies" value={String(followed)} />
+      </View>
+
+      <Panel>
+        <SectionHeading eyebrow="Graphique linéaire" title="Évolution mensuelle par rubrique" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 16, marginBottom: 8 }}>
+          {CHART_METRICS.map((m) => (
+            <Chip key={m.key} active={selected.includes(m.key)} onPress={() => toggle(m.key)} dot={COLOR[m.key]} check>{m.name}</Chip>
+          ))}
         </View>
-        <T size={13} bold>Rubriques affichées</T>
-        <Row wrap gap={8}>
-          {INDICATORS.map((i) => <Chip key={i.id} on={sel.includes(i.id)} color={INDICATOR_COLOR[i.id]} onPress={() => toggle(sel, setSel, i.id)}>{i.label}</Chip>)}
+        {filtered.length >= 2 ? <LineChart data={lineData} series={series} /> : (
+          <Empty icon="TrendingUp" title="Historique insuffisant" text="Au moins deux comptes rendus sont nécessaires pour afficher une évolution." />
+        )}
+        <Row gap={6} style={{ borderTopWidth: 1, borderTopColor: C.lineSoft, marginTop: 6, paddingTop: 11 }}>
+          <Icon name="Info" size={14} color="#89979e" />
+          <T size={11.5} color="#89979e" style={{ flex: 1 }}>Les courbes affichent le nombre d'activités, jamais le temps consacré. Touchez un mois pour voir ses valeurs.</T>
         </Row>
-      </Card>
+      </Panel>
 
-      <Row wrap gap={10} style={{ justifyContent: 'space-between' }}>
-        <Stat icon="Clock" value={hasTime ? formatMinutes(totalMin) : '—'} label="Temps total consacré (hors sommeil)" />
-        <Stat icon="Calendar" value={hasTime ? formatMinutes(totalMin / inRange.length) : '—'} label={`Moyenne par mois · ${inRange.length} mois`} />
-        <Stat icon="Heart" value={prayerMin ? formatMinutes(prayerMin) : '—'} label="Temps de prière sur la période" />
-      </Row>
-      {!hasTime ? <T muted size={12}>Aucun temps (Tm) n'a été renseigné sur cette période.</T> : null}
+      <Panel>
+        <SectionHeading eyebrow="Comparaison" title="Activité entre les mois" />
+        <View style={{ marginTop: 12 }}>
+          <Select compact label="Rubrique comparée" value={barRow} onChange={setBarRow} options={CHARTABLE_ROWS.map((r) => [r.id, SHORT_LABEL[r.id] || r.label])} />
+        </View>
+        {filtered.length ? <BarChart data={barData} /> : <T size={13} color={C.muted} style={{ marginTop: 16 }}>Aucune donnée sur cette période.</T>}
+        <T size={11.5} color="#89979e" style={{ marginTop: 12 }}>Nombre de fois, sur les {Math.min(6, filtered.length)} derniers mois de la période.</T>
+      </Panel>
 
-      <Card style={{ gap: 8 }}>
-        <Row between>
-          <H2>Évolution mensuelle</H2>
-          <Button variant="ghost" size="sm" icon={table ? 'ChartLine' : 'FileText'} onPress={() => setTable((v) => !v)}>{table ? 'Graphique' : 'Tableau'}</Button>
-        </Row>
-        <T muted size={12}>{metric === 'nb' ? 'Nombre de fois par mois' : 'Temps consacré par mois, en heures'}</T>
-        {selInds.length === 0 ? <Empty icon="ChartLine" title="Aucune rubrique sélectionnée" />
-          : inRange.length < 2 ? <Empty icon="ChartLine" title="Période trop courte" text="Sélectionnez au moins deux mois." />
-          : table ? (
-            <View>
-              <Row style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: C.line }} gap={4}>
-                <T bold size={12} style={{ flex: 1.2 }}>Mois</T>
-                {selInds.map((i) => <T key={i.id} bold size={11} style={{ flex: 1, textAlign: 'right' }} numberOfLines={1}>{i.short}</T>)}
-              </Row>
-              {lineData.map((d) => (
-                <Row key={d.label} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: C.line }} gap={4}>
-                  <T size={12.5} style={{ flex: 1.2 }}>{d.label}</T>
-                  {selInds.map((i) => <T key={i.id} size={12.5} style={{ flex: 1, textAlign: 'right' }}>{d[i.id]}{unit}</T>)}
-                </Row>
-              ))}
-            </View>
-          ) : <LineChartBox data={lineData} series={lineSeries} unit={unit} />}
-      </Card>
+      <Panel>
+        <SectionHeading eyebrow="Détail" title="Temps consacré" />
+        <TimeBars items={timeItems} />
+      </Panel>
 
-      <Card style={{ gap: 8 }}>
-        <H2>Comparer plusieurs mois</H2>
-        <T muted size={12}>Choisissez jusqu'à 4 mois · {metric === 'nb' ? 'nombre de fois' : 'heures'}</T>
-        <Row wrap gap={8}>
-          {sorted.map((r) => <Chip key={monthKey(r)} on={cmpMonths.includes(monthKey(r))} onPress={() => toggle(cmpMonths, setCmpMonths, monthKey(r), 4)}>{monthShort(r.month, r.year)}</Chip>)}
-        </Row>
-        {cmpReports.length === 0 || selInds.length === 0
-          ? <Empty icon="ChartBar" title="Sélectionnez au moins un mois et une rubrique" />
-          : <BarChartBox data={barData} series={barSeries} unit={unit} />}
-      </Card>
-
-      <Card style={{ gap: 10 }}>
-        <H2>Comparer deux mois</H2>
-        <Row><View style={{ flex: 1 }}><Select label="Premier mois" value={a} onChange={setA} options={monthOpts} /></View><View style={{ flex: 1 }}><Select label="Second mois" value={b} onChange={setB} options={monthOpts} /></View></Row>
-        {A && B ? (
-          <View>
-            <Row style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: C.line }} gap={4}>
-              <T bold size={11.5} style={{ flex: 2.4 }}>Rubrique (Nb)</T>
-              <T bold size={11.5} style={{ flex: 1, textAlign: 'right' }}>{monthShort(A.month, A.year)}</T>
-              <T bold size={11.5} style={{ flex: 1, textAlign: 'right' }}>{monthShort(B.month, B.year)}</T>
-              <T bold size={11.5} style={{ flex: 0.8, textAlign: 'right' }}>Écart</T>
-            </Row>
-            {CHARTABLE_ROWS.map((r) => {
-              const ta = rowTotals(A, r.id), tb = rowTotals(B, r.id), d = tb.nb - ta.nb
-              return (
-                <Row key={r.id} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: C.line }} gap={4}>
-                  <T size={12.5} style={{ flex: 2.4 }}>{r.num}. {rowFullLabel(r)}</T>
-                  <T size={12.5} style={{ flex: 1, textAlign: 'right' }}>{ta.nb}</T>
-                  <T size={12.5} style={{ flex: 1, textAlign: 'right' }}>{tb.nb}</T>
-                  <T size={12.5} muted style={{ flex: 0.8, textAlign: 'right' }}>{d > 0 ? `+${d}` : d}</T>
-                </Row>
-              )
-            })}
-          </View>
-        ) : null}
-      </Card>
-
-      <Card style={{ gap: 10 }}>
-        <H2>Vue détaillée par rubrique</H2>
-        <Select label="Rubrique" value={detail} onChange={setDetail} options={CHARTABLE_ROWS.map((r) => [r.id, `${r.num}. ${rowFullLabel(r)}`])} />
-        <T bold size={13}>Nombre de fois (Nb)</T>
-        <LineChartBox data={detailNb} series={[{ key: 'nb', name: 'Nb', color: SERIES[0] }]} height={190} />
-        <T bold size={13}>Temps consacré (heures)</T>
-        {detailTm.some((d) => d.tm > 0)
-          ? <LineChartBox data={detailTm} series={[{ key: 'tm', name: 'Tm', color: SERIES[0] }]} unit="h" height={190} />
-          : <Empty icon="Clock" title="Aucun temps renseigné" text="Le temps n'a pas été saisi pour cette rubrique sur la période." />}
-      </Card>
-
-      <Notice icon="ShieldCheck">Les dons et les besoins de prière ne figurent jamais dans les graphiques.</Notice>
+      <Notice tone="gold" icon="HandHeart">
+        <T size={12.5} color={C.goldNote} lh={20}>
+          <T w="b" size={12.5} color={C.goldNote}>Un outil d'observation, pas d'évaluation. </T>
+          Votre évolution vous aide à observer vos habitudes personnelles. Elle n'attribue aucune note à votre foi ou à votre valeur spirituelle. Les dons et les sujets de prière n'apparaissent jamais ici.
+        </T>
+      </Notice>
     </Screen>
   )
 }

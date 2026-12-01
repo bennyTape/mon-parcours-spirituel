@@ -1,129 +1,153 @@
-import { useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
+import Svg, { Circle, Polygon } from 'react-native-svg'
+import { useState } from 'react'
 import { useApp } from '../../store'
 import Screen from '../../components/Screen'
-import { Button, Card, Empty, H1, H2, Icon, Notice, Progress, Row, StatusBadge, T } from '../../components/ui'
-import { LineChartBox, INDICATOR_COLOR } from '../../components/charts'
-import PreviewModal from '../../components/PreviewModal'
-import ReportItem from '../../components/ReportItem'
-import { INDICATORS } from '../../data/rubriques'
-import { formatMinutes, indicatorTotals, monthKey, monthLabel, monthShort, progress } from '../../data/calc'
-import { downloadPdf } from '../../pdf/savePdf'
-import { C } from '../../theme'
+import {
+  Button, DemoPill, Eyebrow, Gradient, Icon, ImageFill, Panel, Progress, SectionHeading, StatCard, StatusBadge, SummaryCard, T, TextLink,
+} from '../../components/ui'
+import { Legend, LineChart } from '../../components/charts'
+import { useStartReport } from '../../components/Shell'
+import { CHART_COLORS, C, GRAD, SHADOW } from '../../theme'
+import { CHART_METRICS, INDICATORS, MONTHS } from '../../data/rubriques'
+import { fmtStamp, indicatorTotals, monthKey, monthShort, progress, rowTotals } from '../../data/calc'
 
-function Stat({ icon, value, unit, label }) {
+const LOGO = require('../../../assets/images/logo-cmci.png')
+const PHOTOS = {
+  priere: require('../../../assets/images/activity-prayer.jpg'),
+  meditation: require('../../../assets/images/activity-meditation.jpg'),
+  lecture: require('../../../assets/images/activity-bible.jpg'),
+  evangelisation: require('../../../assets/images/activity-evangelism.jpg'),
+  jeune: require('../../../assets/images/activity-fasting.jpg'),
+  reunions: require('../../../assets/images/activity-meetings.jpg'),
+}
+const STAT_LABEL = { lecture: 'Chapitres lus' }
+
+/** Carte d'accueil : dégradé bleu, cercle lumineux, orbites et logo CMCI (.welcome-card). */
+function Welcome({ firstName, hasCurrent }) {
+  const start = useStartReport()
+  const [box, setBox] = useState({ w: 0, h: 0 })
   return (
-    <Card style={{ width: '48.5%', gap: 6, padding: 14 }}>
-      <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.blue50, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={18} color={C.blue} />
-      </View>
-      <Row gap={4} align="baseline">
-        <T bold size={23}>{value}</T>
-        {unit ? <T muted size={13}>{unit}</T> : null}
-      </Row>
-      <T muted size={12.5}>{label}</T>
-    </Card>
+    <View style={[{ borderRadius: 19, overflow: 'hidden' }, { boxShadow: '0 15px 40px rgba(28,75,108,0.14)' }]}>
+      <Gradient g={GRAD.welcome} style={{ minHeight: 290, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 30 }}
+        onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        {box.w > 0 && (
+          <Svg width={box.w} height={box.h} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
+            {/* radial-gradient(circle at 88% 30%, blanc 9 %) */}
+            <Circle cx={box.w * 0.88} cy={box.h * 0.3} r={0.18 * Math.hypot(box.w * 0.88, box.h * 0.7)} fill="#fff" fillOpacity={0.09} />
+            {/* ::before — bande diagonale du bas */}
+            <Polygon points={`0,${box.h} ${box.w},${box.h} ${box.w},${box.h * 0.56 + box.w * 0.106} 0,${box.h * 0.56 + box.w * 0.212}`} fill="#fff" fillOpacity={0.02} />
+          </Svg>
+        )}
+
+        {/* Orbites + logo (version mobile : en bas à droite, débordant) */}
+        <View pointerEvents="none" style={{ position: 'absolute', right: -25, bottom: -55, width: 150, height: 150, borderRadius: 75, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
+          <View style={{ position: 'absolute', top: 24, left: 24, right: 24, bottom: 24, borderRadius: 60, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }} />
+          <View style={[{ position: 'absolute', top: 24, left: 24, right: 24, bottom: 24, borderRadius: 14, borderWidth: 4, borderColor: 'rgba(255,255,255,0.3)', backgroundColor: '#fff', overflow: 'hidden' }, SHADOW.logo]}>
+            <ImageFill source={LOGO} contain accessibilityLabel="Logo CMCI Côte d'Ivoire" />
+          </View>
+        </View>
+
+        <View style={{ maxWidth: 560 }}>
+          <Eyebrow color="rgba(255,255,255,0.7)">Votre espace personnel</Eyebrow>
+          <T display w="s" size={26} color="#fff" lh={32} style={{ marginTop: 8, letterSpacing: -0.4 }}>
+            Bonjour{firstName ? ` ${firstName}` : ''},
+          </T>
+          <T size={14} color="rgba(239,246,255,0.82)" lh={22} style={{ marginTop: 8, paddingRight: 8 }}>
+            Prenez quelques minutes pour noter votre cheminement de {MONTHS[new Date().getMonth()].toLowerCase()}. Vos données restent sur cet appareil.
+          </T>
+          <View style={{ marginTop: 22, gap: 11, alignItems: 'flex-start' }}>
+            <Button variant="white" icon="Pencil" onPress={start}>{hasCurrent ? 'Continuer mon compte rendu' : 'Remplir mon compte rendu'}</Button>
+            <Button variant="glass" iconRight="ChevronRight" onPress={() => router.navigate('/historique')}>Voir mon évolution</Button>
+          </View>
+        </View>
+      </Gradient>
+    </View>
   )
 }
 
 export default function Dashboard() {
-  const { profile, reports, openMonth, settings, toast } = useApp()
-  const [preview, setPreview] = useState(null)
+  const { profile, reports } = useApp()
   const now = new Date()
   const y = now.getFullYear(), m = now.getMonth() + 1
   const current = reports.find((r) => r.year === y && r.month === m)
-  const prog = current ? progress(current) : { percent: 0 }
-  const done = reports.filter((r) => r.status !== 'brouillon').length
-  const hasDemo = reports.some((r) => r.demo)
+  const sorted = [...reports].sort((a, b) => monthKey(b) - monthKey(a))
+  const shown = current || sorted[0]
+  const completion = current ? progress(current).percent : 0
+  const firstName = String(profile.prenoms || '').trim().split(/\s+/)[0]
 
-  const last6 = [...reports].sort((a, b) => monthKey(a) - monthKey(b)).slice(-6)
-  const chartSeries = ['priere', 'lecture', 'reunions'].map((id) => ({ key: id, name: INDICATORS.find((i) => i.id === id).label, color: INDICATOR_COLOR[id] }))
-  const chartData = last6.map((r) => ({
-    label: monthShort(r.month, r.year),
-    ...Object.fromEntries(chartSeries.map((s) => [s.key, indicatorTotals(r, INDICATORS.find((i) => i.id === s.key)).nb])),
+  const trendSeries = CHART_METRICS.slice(0, 3).map((s, i) => ({ ...s, color: CHART_COLORS[i] }))
+  const trendData = [...reports].sort((a, b) => monthKey(a) - monthKey(b)).slice(-6).map((r) => ({
+    label: monthShort(r.month, r.year), full: `${MONTHS[r.month - 1]} ${r.year}`,
+    ...Object.fromEntries(trendSeries.map((s) => [s.key, rowTotals(r, s.key).nb])),
   }))
-  const hello = profile.prenoms ? `Bonjour, ${profile.prenoms.split(' ')[0]}` : 'Bienvenue'
 
   return (
     <Screen>
-      <Card hero style={{ gap: 14 }}>
-        <View>
-          <T color="rgba(255,255,255,.8)" size={13.5}>{monthLabel(m, y)}</T>
-          <H1 style={{ color: '#fff' }}>{hello}</H1>
-          <T color="rgba(255,255,255,.8)" size={13} style={{ marginTop: 4 }}>« Approchez-vous de Dieu, et il s'approchera de vous. » — Jacques 4.8</T>
-        </View>
-        <View style={{ gap: 6 }}>
-          <Row between>
-            <T color="#fff" size={13.5}>Compte rendu de {monthLabel(m, y).toLowerCase()}</T>
-            <T color="#fff" bold size={13.5}>{prog.percent} %</T>
-          </Row>
-          <Progress value={prog.percent} onDark />
-        </View>
-        <View style={{ gap: 8 }}>
-          <Button variant="white" icon="Pencil" onPress={() => openMonth(y, m)}>Remplir mon compte rendu</Button>
-          <Button variant="light" icon="ChartLine" onPress={() => router.push('/historique')}>Consulter mon historique</Button>
-        </View>
-      </Card>
+      <Welcome firstName={firstName} hasCurrent={!!current} />
 
-      {hasDemo ? <Notice tone="warn" icon="Database">Des données de démonstration sont affichées (marquées « Démo »). Supprimez-les depuis les Paramètres.</Notice> : null}
+      <View style={{ gap: 14 }}>
+        <SummaryCard icon="CalendarDays" tone="blue" label="Mois en cours" value={`${MONTHS[m - 1]} ${y}`} />
+        <SummaryCard icon="FileClock" tone="gold" label="Comptes rendus" value={`${reports.length} enregistré${reports.length > 1 ? 's' : ''}`} />
+        <SummaryCard icon="Check" tone="green">
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <T w="m" size={12} color={C.soft}>Complétion du mois</T>
+            <T w="b" size={15} color={C.blue}>{completion}%</T>
+          </View>
+          <View style={{ marginTop: 9 }}><Progress value={completion} /></View>
+        </SummaryCard>
+      </View>
 
-      <Row wrap gap={10} style={{ justifyContent: 'space-between' }}>
-        <Stat icon="Files" value={done} unit={`/ ${reports.length}`} label="Comptes rendus complétés" />
-        <Stat icon="CircleCheck" value={`${prog.percent} %`} label="Complétion du mois en cours" />
-        <Stat icon="FileDown" value={reports.filter((r) => r.downloadedAt).length} label="Fiches téléchargées" />
-      </Row>
+      <View style={{ gap: 12 }}>
+        <SectionHeading eyebrow="Ce mois-ci" title="Aperçu de vos activités" />
+        {shown?.demo ? <DemoPill /> : null}
+        {shown && shown !== current ? <T size={12.5} color={C.faint}>Dernier compte rendu : {MONTHS[shown.month - 1]} {shown.year}</T> : null}
+        {INDICATORS.map((ind) => (
+          <StatCard key={ind.id} image={PHOTOS[ind.id]} label={STAT_LABEL[ind.id] || ind.label}
+            value={String(shown ? indicatorTotals(shown, ind).nb : 0)}
+            detail={ind.id === 'lecture' ? 'chapitres enregistrés' : 'fois enregistrées'} />
+        ))}
+      </View>
 
-      <Row between>
-        <H2>Activités de {monthLabel(m, y).toLowerCase()}</H2>
-        {current ? <StatusBadge status={current.status} /> : null}
-      </Row>
-      {current ? (
-        <Row wrap gap={10} style={{ justifyContent: 'space-between' }}>
-          {INDICATORS.map((ind) => {
-            const t = indicatorTotals(current, ind)
-            const time = t.minutes ? (ind.id === 'jeune' ? `${Math.round(t.minutes / 60)} h` : formatMinutes(t.minutes)) : ''
-            return <Stat key={ind.id} icon={ind.icon} value={t.nb} unit={ind.unitNb} label={`${ind.label}${time ? ` · ${time}` : ''}`} />
-          })}
-        </Row>
-      ) : (
-        <Card>
-          <Empty icon="Calendar" title="Pas encore de compte rendu ce mois-ci"
-            text="Commencez dès maintenant : tout est enregistré automatiquement au fil des semaines."
-            action={<Button icon="FilePlus" onPress={() => openMonth(y, m)}>Commencer {monthLabel(m, y)}</Button>} />
-        </Card>
-      )}
-
-      <H2>Évolution sur les derniers mois</H2>
-      <Card>
-        {last6.length >= 2 ? (
+      <Panel>
+        <SectionHeading eyebrow="Tendances" title="Votre évolution récente" right={<TextLink onPress={() => router.navigate('/historique')}>Tout voir</TextLink>} />
+        {trendData.length >= 2 ? (
           <>
-            <T muted size={12} style={{ marginBottom: 6 }}>Nombre d'activités par mois (Nb) — prière, chapitres lus, réunions.</T>
-            <LineChartBox data={chartData} series={chartSeries} />
+            <Legend series={trendSeries} style={{ paddingVertical: 12 }} />
+            <LineChart data={trendData} series={trendSeries} />
           </>
         ) : (
-          <Empty icon="ChartLine" title="Historique insuffisant" text="Le graphique apparaîtra dès que deux comptes rendus mensuels seront enregistrés. Aucune donnée n'est inventée." />
+          <View style={{ alignItems: 'center', paddingVertical: 28, gap: 6 }}>
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#edf4f7', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="TrendingUp" size={24} color="#4d7893" />
+            </View>
+            <T w="s" size={15} color="#1e293b">Historique insuffisant</T>
+            <T size={13} color="#64748b" center>Au moins deux comptes rendus sont nécessaires pour afficher une évolution.</T>
+          </View>
         )}
-      </Card>
+      </Panel>
 
-      <Row between>
-        <H2>Fiches récentes</H2>
-        {reports.length > 0 ? <Button variant="ghost" size="sm" onPress={() => router.push('/comptes-rendus')}>Tout voir</Button> : null}
-      </Row>
-      <Card style={{ padding: 0 }}>
-        {reports.length === 0 ? (
-          <Empty icon="Files" title="Aucune fiche enregistrée" text="Vos comptes rendus et fiches téléchargées apparaîtront ici." />
-        ) : (
-          reports.slice(0, 3).map((r, i, a) => <ReportItem key={r.id} r={r} compact last={i === a.length - 1} onPreview={setPreview} />)
-        )}
-      </Card>
-
-      <Button variant="secondary" size="sm" icon="FileDown"
-        onPress={() => downloadPdf(null, { blank: true, devise: settings.devise }).catch((e) => toast(e.message, 'CircleAlert'))}>
-        Télécharger une fiche vierge
-      </Button>
-
-      {preview ? <PreviewModal visible report={preview} onClose={() => setPreview(null)} /> : null}
+      <Panel>
+        <SectionHeading eyebrow="Accès rapide" title="Fiches récentes" />
+        <View style={{ marginTop: 6 }}>
+          {sorted.slice(0, 3).map((r, i) => (
+            <Pressable key={r.id} onPress={() => router.navigate(`/cr/${r.id}`)} accessibilityRole="button"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 13, borderTopWidth: i ? 1 : 0, borderTopColor: '#f1f5f9' }}>
+              <View style={{ width: 38, height: 42, borderRadius: 8, backgroundColor: C.blueTile, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="FileText" size={19} color={C.blueIcon} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T w="s" size={14} color="#334155">{MONTHS[r.month - 1]} {r.year}</T>
+                <T size={12} color="#94a3b8">Modifié le {fmtStamp(r.updatedAt)}</T>
+              </View>
+              <StatusBadge status={r.status} />
+            </Pressable>
+          ))}
+          {!sorted.length ? <T size={13} color={C.muted} style={{ paddingVertical: 12 }}>Aucune fiche pour le moment.</T> : null}
+        </View>
+        <Button variant="secondary" style={{ marginTop: 14 }} onPress={() => router.navigate('/comptes-rendus')}>Voir toutes mes fiches</Button>
+      </Panel>
     </Screen>
   )
 }

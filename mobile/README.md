@@ -19,19 +19,29 @@ Autres commandes : `npm run web`, `npm run export:web`, `npm run export:android`
 > normalement dans Expo Go. Pour tester la biométrie Face ID sur iOS ou publier sur les stores, passer à un
 > *development build* (`npx expo run:android` / `run:ios`, ou EAS Build).
 
+## Design
+
+L'interface reprend la maquette Figma Make « Suivi mensuel du disciple » : mêmes couleurs (bleu `#21618c`, doré, vert
+confidentialité), mêmes dégradés (carte d'accueil, barres de progression, colonnes, avatar), polices **DM Sans** et
+**Libre Franklin**, icônes **Lucide**, logo CMCI Côte d'Ivoire et photos d'activités (`assets/images/`).
+Les jetons de couleur et les dégradés sont centralisés dans `src/theme.js`.
+
+Saisie au choix **jour par jour** (recommandée) ou **par semaine** ; les jours à venir sont verrouillés. En mode
+journalier, chaque valeur s'ajoute à la semaine correspondante, ce qui garde la fiche et les totaux par semaine.
+
 ## Structure
 
 ```
 mobile/
   app.json                    configuration Expo (nom, identifiants, plugins)
   src/app/                    écrans (expo-router)
-    _layout.jsx               racine : verrouillage PIN/biométrie, bienvenue
-    (tabs)/                   Accueil · Fiches · Nouveau · Historique · Profil
-    cr/[id].jsx               formulaire du compte rendu (4 semaines, totaux, notes)
-    parametres.jsx            devise, confidentialité, PIN, export, démo, effacement
+    _layout.jsx               racine : polices, verrouillage PIN/biométrie, bienvenue
+    (tabs)/                   Accueil · Nouveau · Fiches · Évolution · Profil (+ menu latéral)
+    (tabs)/cr/[id].jsx        formulaire du compte rendu (rubriques, jour / semaine, notes)
+    (tabs)/parametres.jsx     stockage, sauvegarde, code, dons, transmission, démo, effacement
   src/data/                   rubriques, calculs, données de démo, stockage (repo)
   src/pdf/                    fiche A4 en HTML (aperçu = PDF) + génération/partage du PDF
-  src/components/             UI, graphiques SVG, aperçu
+  src/components/             UI, en-tête + menu + barre du bas (Shell), graphiques SVG, aperçu
   src/store.jsx               état global (profil, réglages, comptes rendus)
 ```
 
@@ -50,7 +60,7 @@ mobile/
 | Code PIN | non | haché (SHA-256 + sel) dans `SecureStore`, verrouillage au retour d'arrière-plan |
 | Biométrie | non | `expo-local-authentication` (optionnelle, après PIN) |
 | PDF | jsPDF (vectoriel) | Téléphone : HTML → `expo-print` (A4 595×842) → feuille de partage (`expo-sharing`). Web : jsPDF, comme la version web d'origine (`src/pdf/savePdf.web.js`) |
-| Graphiques | Recharts | SVG maison (`react-native-svg`), toucher pour voir les valeurs |
+| Graphiques | Recharts | SVG maison (`react-native-svg`) au style de la maquette, toucher pour voir les valeurs |
 
 Nom du fichier PDF : `Compte_rendu_spirituel_Nom_Prenom_Mois_Annee.pdf` (copie renommée avant le partage).
 
@@ -62,7 +72,7 @@ Nom du fichier PDF : `Compte_rendu_spirituel_Nom_Prenom_Mois_Annee.pdf` (copie r
 - Vérifié sans appareil : compilation Android / iOS / web (`expo export`) et parcours complet sur le build web.
   **Non vérifié ici** : génération et partage réels du PDF, SecureStore, biométrie et WebView sur téléphone — à tester
   sur un appareil.
-- Les icônes et l'écran de démarrage (`assets/`) sont ceux du modèle Expo : à remplacer avant publication.
+- L'icône de l'application et l'écran de démarrage (`assets/icon.png`, `splash-icon.png`) sont encore ceux du modèle Expo : à remplacer avant publication.
 
 ## Ajouter un backend plus tard
 

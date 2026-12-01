@@ -83,17 +83,43 @@ export function totalTimeMinutes(report) {
   return ALL_ROWS.filter((r) => r.kind !== 'gift' && r.id !== 'sommeil').reduce((a, r) => a + rowTmMinutes(report, r.id), 0)
 }
 
-/** Progression du remplissage : cases « Nb » renseignées (0 compris) / cases totales. */
+/** Progression (comme la maquette) : rubriques hors dons ayant au moins une activité ou un temps renseigné. */
 export function progress(report) {
-  const total = ALL_ROWS.length * 4
-  let filled = 0, rowsDone = 0
-  for (const r of ALL_ROWS) {
-    const nb = report.values?.[r.id]?.nb || []
-    const n = nb.filter((x) => x !== null && x !== '').length
-    filled += n
-    if (n === 4) rowsDone++
-  }
-  return { percent: Math.round((filled / total) * 100), rowsDone, rowsTotal: ALL_ROWS.length }
+  const rows = ALL_ROWS.filter((r) => r.kind !== 'gift')
+  const done = rows.filter((r) => {
+    const v = report.values?.[r.id]
+    return v && (v.nb.some((x) => Number(x) > 0) || v.tm.some((x) => Number(x) > 0))
+  }).length
+  return { percent: Math.round((done / rows.length) * 100), rowsDone: done, rowsTotal: rows.length }
+}
+
+/** Index de semaine (0 à 3) d'un jour du mois : 1-7, 8-14, 15-21, 22-fin. */
+export const weekOfDay = (day) => Math.min(3, Math.floor((day - 1) / 7))
+export const weekDays = (year, month, w) => {
+  const last = new Date(year, month, 0).getDate()
+  const start = [1, 8, 15, 22][w]
+  const end = w === 3 ? last : start + 6
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i)
+}
+
+/**
+ * Saisie jour par jour : enregistre la valeur du jour et répercute la différence sur la case
+ * de la semaine correspondante (la fiche et les totaux restent calculés par semaine).
+ */
+export function setDailyValue(report, rowId, day, key, value) {
+  const daily = { ...(report.daily || {}) }
+  const rowDays = { ...(daily[rowId] || {}) }
+  const prev = rowDays[day] || {}
+  const before = Number(prev[key]) || 0
+  rowDays[day] = { ...prev, [key]: value }
+  daily[rowId] = rowDays
+  const w = weekOfDay(day)
+  const v = report.values[rowId]
+  const arr = [...v[key]]
+  const rest = (Number(arr[w]) || 0) - before
+  const anyDay = Object.entries(rowDays).some(([d, m]) => weekOfDay(Number(d)) === w && m[key] != null)
+  arr[w] = value == null && !anyDay && rest <= 0 ? (arr[w] === 0 ? 0 : null) : Math.max(0, +(rest + (Number(value) || 0)).toFixed(2))
+  return { ...report, daily, values: { ...report.values, [rowId]: { ...v, [key]: arr } } }
 }
 
 export function weekProgress(report, w) {
@@ -141,4 +167,12 @@ export function fileName(report) {
   const prenom = clean(report.profile?.prenoms) || 'Prenom'
   const mois = clean(MONTHS[report.month - 1])
   return `Compte_rendu_spirituel_${nom}_${prenom}_${mois}_${report.year}.pdf`
+}
+
+/** Date locale JJ/MM/AAAA d'un horodatage ISO (ou « — »). */
+export function fmtStamp(iso) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '—'
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
 }
