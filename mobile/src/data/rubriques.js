@@ -98,15 +98,17 @@ export const ROW_BY_ID = Object.fromEntries(ALL_ROWS.map((r) => [r.id, r]))
 
 export const rowFullLabel = (r) => (r.parent ? `${r.parent} : ${r.label}` : r.label)
 
-// Indicateurs agrégés (tableau de bord et historique). Les dons ne figurent jamais
-// dans les graphiques : séparation des données confidentielles.
+// Cartes de l'aperçu (tableau de bord). Chaque carte porte le nom exact de la
+// rubrique de la fiche : une rubrique seule (« Prière seul ») ou une rubrique à
+// sous-catégories additionnées (« Jeûne » = partiel + complet). Les dons ne figurent
+// jamais ici : séparation des données confidentielles.
 export const INDICATORS = [
-  { id: 'priere', label: 'Prière', short: 'Prière', rows: ['priere_seul', 'priere_autres', 'priere_conjoint'], icon: 'Heart', unitNb: 'fois' },
-  { id: 'meditation', label: 'Méditation', short: 'Médit.', rows: ['meditation'], icon: 'Sparkles', unitNb: 'fois' },
-  { id: 'lecture', label: 'Lecture biblique', short: 'Lecture', rows: ['lecture'], icon: 'BookOpen', unitNb: 'chapitres' },
-  { id: 'evangelisation', label: 'Évangélisation', short: 'Évang.', rows: ['evangelisation'], icon: 'Megaphone', unitNb: 'sorties' },
-  { id: 'jeune', label: 'Jeûne', short: 'Jeûne', rows: ['jeune_partiel', 'jeune_complet'], icon: 'UtensilsCrossed', unitNb: 'jours' },
-  { id: 'reunions', label: 'Réunions', short: 'Réunions', rows: ['reunion_prieres', 'reunion_enseignement', 'reunion_adoration', 'reunion_dirigeants'], icon: 'Church', unitNb: 'réunions' },
+  { id: 'priere', label: 'Prière seul', rows: ['priere_seul'], icon: 'Heart', unitNb: 'fois' },
+  { id: 'meditation', label: 'Méditation personnelle', rows: ['meditation'], icon: 'Sparkles', unitNb: 'fois' },
+  { id: 'lecture', label: 'Lecture biblique', rows: ['lecture'], icon: 'BookOpen', unitNb: 'chapitres' },
+  { id: 'evangelisation', label: 'Évangélisation', rows: ['evangelisation'], icon: 'Megaphone', unitNb: 'fois' },
+  { id: 'jeune', label: 'Jeûne (partiel et complet)', rows: ['jeune_partiel', 'jeune_complet'], icon: 'UtensilsCrossed', unitNb: 'fois' },
+  { id: 'reunions', label: 'Participation aux réunions', rows: ['reunion_prieres', 'reunion_enseignement', 'reunion_adoration', 'reunion_dirigeants'], icon: 'Church', unitNb: 'fois' },
 ]
 
 export const CHARTABLE_ROWS = ALL_ROWS.filter((r) => r.kind !== 'gift')
@@ -124,7 +126,7 @@ export const STATUS = {
 
 // Rubriques proposées dans les courbes de l'historique (ordre de la maquette, couleur fixe par rubrique).
 export const CHART_METRICS = [
-  { key: 'priere_seul', name: 'Prière' },
+  { key: 'priere_seul', name: 'Prière seul' },
   { key: 'lecture', name: 'Lecture biblique' },
   { key: 'evangelisation', name: 'Évangélisation' },
   { key: 'meditation', name: 'Méditation' },

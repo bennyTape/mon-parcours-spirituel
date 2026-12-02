@@ -22,7 +22,6 @@ const PHOTOS = {
   jeune: require('../../../assets/images/activity-fasting.jpg'),
   reunions: require('../../../assets/images/activity-meetings.jpg'),
 }
-const STAT_LABEL = { lecture: 'Chapitres lus' }
 
 /** Carte d'accueil : dégradé bleu, cercle lumineux, orbites et logo CMCI (.welcome-card). */
 function Welcome({ firstName, hasCurrent }) {
@@ -104,7 +103,7 @@ export default function Dashboard() {
         {shown?.demo ? <DemoPill /> : null}
         {shown && shown !== current ? <T size={12.5} color={C.faint}>Dernier compte rendu : {MONTHS[shown.month - 1]} {shown.year}</T> : null}
         {INDICATORS.map((ind) => (
-          <StatCard key={ind.id} image={PHOTOS[ind.id]} label={STAT_LABEL[ind.id] || ind.label}
+          <StatCard key={ind.id} image={PHOTOS[ind.id]} label={ind.label}
             value={String(shown ? indicatorTotals(shown, ind).nb : 0)}
             detail={ind.id === 'lecture' ? 'chapitres enregistrés' : 'fois enregistrées'} />
         ))}
