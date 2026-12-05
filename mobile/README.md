@@ -74,9 +74,9 @@ Nom du fichier PDF : `Compte_rendu_spirituel_Nom_Prenom_Mois_Annee.pdf` (copie r
   sur un appareil.
 - L'icône de l'application et l'écran de démarrage (`assets/icon.png`, `splash-icon.png`) sont encore ceux du modèle Expo : à remplacer avant publication.
 
-## Ajouter un backend plus tard
+## Backend
 
-Tout passe par `src/data/storage.js` (`repo.*`, asynchrone). Remplacer ces fonctions par des appels API
-(Supabase recommandé : Postgres + Auth + règles RLS) ne touche aucun écran. Prévoir une file de synchronisation
-hors ligne, un rôle utilisateur (disciple / faiseur de disciple) et des règles plus strictes sur les dons et
-sujets de prière.
+Le backend (Supabase : base PostgreSQL, authentification, règles d'accès) est dans
+[`../supabase`](../supabase/README.md). Le schéma et les règles d'accès sont prêts et testés ;
+l'application n'y est pas encore branchée. Tout passe par `src/data/storage.js` (`repo.*`,
+asynchrone) : c'est ce fichier qui sera remplacé, sans toucher aux écrans.
