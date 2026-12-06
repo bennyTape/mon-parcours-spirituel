@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../store'
 import { Modal, Button, Notice } from './ui'
 import { SECTIONS, MONTHS } from '../data/rubriques'
-import { fmtShort, rowTotals, formatMinutes, fileName, missingRequired, formatAmount } from '../data/calc'
+import { fmtShort, rowTotals, fileName, missingRequired, recapWeekCells, recapMonthTotals, rowInput } from '../data/calc'
 import { downloadPdf, pdfBlobUrl } from '../pdf/generatePdf'
 import { repo } from '../data/storage'
 import { canOpenInNewTab } from '../utils/saveFile'
@@ -105,19 +105,18 @@ export default function PreviewModal({ report, onClose }) {
                       const v = report.values[r.id]
                       const t = rowTotals(report, r.id)
                       const gift = r.kind === 'gift'
+                      const opts = { hideAmount: settings.maskAmounts && !includeAmounts, devise: settings.devise, report }
+                      const [totA, totB] = recapMonthTotals(r, t, opts)
                       out.push(
                         <tr key={r.id}>
                           <td>{r.parent ? '' : r.num}</td>
-                          <td className="l">{r.parent ? '– ' : ''}{r.label}{!gift && r.tmUnit === 'h' ? ' (h)' : ''}</td>
-                          {[0, 1, 2, 3].flatMap((w) => [
-                            <td key={`n${w}`}>{v.nb[w] ?? ''}</td>,
-                            <td key={`t${w}`}>{gift ? (includeAmounts ? v.amount[w] ?? '' : v.nb[w] ? '•' : '') : v.tm[w] ?? ''}</td>,
-                          ])}
-                          <td className="tot">{t.hasNb ? t.nb : ''}</td>
-                          <td className="tot">
-                            {gift ? (includeAmounts && t.amount ? formatAmount(t.amount, settings.devise) : '')
-                              : t.hasTm ? (r.tmUnit === 'h' ? `${+t.tm.toFixed(1)} h` : formatMinutes(t.tm)) : ''}
-                          </td>
+                          <td className="l">{r.parent ? '– ' : ''}{r.label}{!gift && rowInput(r) === 'nb_tm' && r.tmUnit === 'h' ? ' (h)' : ''}</td>
+                          {[0, 1, 2, 3].flatMap((w) => {
+                            const [a, b] = recapWeekCells(r, v, w, opts)
+                            return [<td key={`n${w}`}>{a}</td>, <td key={`t${w}`}>{b}</td>]
+                          })}
+                          <td className="tot">{totA}</td>
+                          <td className="tot">{totB}</td>
                         </tr>,
                       )
                       return out

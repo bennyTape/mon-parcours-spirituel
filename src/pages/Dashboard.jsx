@@ -87,8 +87,10 @@ export default function Dashboard() {
             return (
               <div className="card stat" key={ind.id}>
                 <span className="ico" style={{ background: 'var(--blue-50)', color: 'var(--blue)' }}><Icon name={ind.icon} size={18} /></span>
-                <span className="val">{t.nb} <span className="small muted" style={{ fontWeight: 500 }}>{ind.unitNb}</span></span>
-                <span className="lbl">{ind.label}{t.minutes ? ` · ${ind.id === 'jeune' ? `${Math.round(t.minutes / 60)} h` : formatMinutes(t.minutes)}` : ''}</span>
+                <span className="val">{t.nb} <span className="small muted" style={{ fontWeight: 500 }}>{ind.unitNb}</span>
+                  {t.extra ? <> · {t.extra} <span className="small muted" style={{ fontWeight: 500 }}>{ind.unitExtra}</span></> : null}
+                </span>
+                <span className="lbl">{ind.label}</span>
               </div>
             )
           })}
