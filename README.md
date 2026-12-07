@@ -51,3 +51,8 @@ src/
 - Le stockage se fait **uniquement en local dans le navigateur (localStorage)**. Il n'y a **aucune sauvegarde dans le cloud**.
 - Le code PIN est un simple verrou d'accès, pas un chiffrement.
 - Rien n'est partagé automatiquement. La « transmission » change le statut et télécharge le PDF : l'envoi réel nécessite un serveur.
+
+
+## Version mobile (Expo)
+
+Le dossier [`mobile/`](mobile/) contient le portage React Native / Expo (iOS, Android, web). Voir [`mobile/README.md`](mobile/README.md).
