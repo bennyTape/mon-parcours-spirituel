@@ -1,8 +1,7 @@
 # Mon Parcours Spirituel — application mobile (Expo)
 
-Portage React Native / Expo de l'application web (dossier parent). Même logique métier
-(`src/data/calc.js`, `rubriques.js`), même interface de stockage (`repo`), mêmes règles de confidentialité.
-iOS, Android et web depuis un seul code.
+L'application Mon Parcours Spirituel, en React Native / Expo : iOS, Android et web depuis un seul code.
+Elle remplace la première version web en React (retirée du dépôt, consultable dans l'historique Git).
 
 ## Lancer
 
@@ -29,6 +28,12 @@ Les jetons de couleur et les dégradés sont centralisés dans `src/theme.js`.
 Saisie au choix **jour par jour** (recommandée) ou **par semaine** ; les jours à venir sont verrouillés. En mode
 journalier, chaque valeur s'ajoute à la semaine correspondante, ce qui garde la fiche et les totaux par semaine.
 
+Chaque rubrique a son propre mode de saisie, fidèle à la fiche métier (champ `input` dans `src/data/rubriques.js`) :
+prière en heures et minutes, lecture biblique et baptême en nombre, littérature avec les titres des livres,
+évangélisation en sorties, âmes gagnées et temps, jeûne par durée (3 à 40 jours ou autre), dons avec montant
+confidentiel, les autres rubriques en Nb (nombre de fois) et Tm (temps). Les titres de livres et les durées de jeûne
+se saisissent pour la semaine, même en mode journalier.
+
 ## Structure
 
 ```
@@ -45,22 +50,22 @@ mobile/
   src/store.jsx               état global (profil, réglages, comptes rendus)
 ```
 
-## Ce qui est identique à la version web
+## Fonctionnalités
 
-- 18 rubriques × 4 semaines × Nb / Tm, totaux automatiques, un seul compte rendu par mois.
+- 18 rubriques × 4 semaines, saisie adaptée à chaque rubrique, totaux automatiques, un seul compte rendu par mois.
 - Statuts Brouillon / Complété / Transmis, recherche et filtres, suppression avec confirmation.
 - Dons et sujets de prière exclus des graphiques ; montants masqués à l'écran et absents du PDF sauf choix explicite.
 - Transmission désactivée par défaut, toujours confirmée, jamais automatique (ici : statut + PDF prêt, aucun envoi réel).
 
-## Ce qui change
+## Choix techniques
 
-| Sujet | Web | Expo |
-|---|---|---|
-| Stockage | `localStorage` | `AsyncStorage` (préfixe `mps.v1.`, écritures sérialisées) |
-| Code PIN | non | haché (SHA-256 + sel) dans `SecureStore`, verrouillage au retour d'arrière-plan |
-| Biométrie | non | `expo-local-authentication` (optionnelle, après PIN) |
-| PDF | jsPDF (vectoriel) | Téléphone : HTML → `expo-print` (A4 595×842) → feuille de partage (`expo-sharing`). Web : jsPDF, comme la version web d'origine (`src/pdf/savePdf.web.js`) |
-| Graphiques | Recharts | SVG maison (`react-native-svg`) au style de la maquette, toucher pour voir les valeurs |
+| Sujet | Expo |
+|---|---|
+| Stockage | `AsyncStorage` (préfixe `mps.v1.`, écritures sérialisées). Les fiches d'une ancienne structure sont converties à la lecture (`patchReportValues`) |
+| Code PIN | haché (SHA-256 + sel) dans `SecureStore`, verrouillage au retour d'arrière-plan |
+| Biométrie | `expo-local-authentication` (optionnelle, après PIN) |
+| PDF | Téléphone : HTML → `expo-print` (A4 595×842) → feuille de partage (`expo-sharing`). Web : jsPDF (`src/pdf/savePdf.web.js`) |
+| Graphiques | SVG maison (`react-native-svg`) au style de la maquette, toucher pour voir les valeurs |
 
 Nom du fichier PDF : `Compte_rendu_spirituel_Nom_Prenom_Mois_Annee.pdf` (copie renommée avant le partage).
 
