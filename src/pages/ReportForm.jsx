@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../store'
 import { repo } from '../data/storage'
-import { SECTIONS, ALL_ROWS, MONTHS } from '../data/rubriques'
+import { SECTIONS, ALL_ROWS, MONTHS, JEUNE_DURATIONS } from '../data/rubriques'
 import {
   fmtShort, monthLabel, progress, weekProgress, rowTotals, formatTm, missingRequired, weeksFor, formatAmount,
+  patchReportValues, rowInput, weekRowFilled, formatHmTotal, recapWeekCells, recapMonthTotals, zeroWeekCells,
+  jeuneCompletMonthTotal, jeuneCompletWeekTotal,
 } from '../data/calc'
 import {
   Button, Empty, Icon, IconButton, Modal, NumberStepper, Notice, Progress, StatusBadge, Confirm, Field,
@@ -21,33 +23,147 @@ function TabBtn({ t, tab, setTab, children, pct }) {
 }
 
 function sectionFilled(report, section, w) {
-  return section.rows.filter((r) => {
-    const x = report.values[r.id].nb[w]
-    return x !== null && x !== undefined && x !== ''
-  }).length
+  return section.rows.filter((r) => weekRowFilled(report, { kind: 'activity', ...r }, w)).length
 }
 
-function ActivityRow({ row, report, w, setCell, settings, reveal }) {
+function ActivityRowFooter({ row, report, t, settings, reveal }) {
+  const gift = row.kind === 'gift'
+  const input = rowInput(row)
+  if (gift) {
+    return (
+      <div className="rowtotal">
+        Total du mois : <b>{t.nb}</b> fois
+        {' · '}{settings.maskAmounts && !reveal ? '•••••' : formatAmount(t.amount, settings.devise)}
+      </div>
+    )
+  }
+  if (input === 'nb_only') {
+    return <div className="rowtotal">Total du mois : <b>{t.nb}</b>{row.nbHint ? ` ${row.nbHint}` : ''}</div>
+  }
+  if (input === 'hm') {
+    return <div className="rowtotal">Total du mois : <b>{t.nb}</b> h · <b>{t.tm}</b> min ({formatHmTotal(t.nb, t.tm)})</div>
+  }
+  if (input === 'litterature') {
+    return <div className="rowtotal">Total du mois : <b>{t.nb}</b> livre(s)</div>
+  }
+  if (input === 'evangelisation') {
+    const v = report.values[row.id]
+    const time = formatHmTotal(sumArr(v.hours), sumArr(v.tm))
+    return (
+      <div className="rowtotal">
+        Total : <b>{t.nb}</b> sortie(s)
+        {t.hasWon ? <> · <b>{t.won}</b> personne(s) gagnée(s)</> : null}
+        {(sumArr(v.hours) || sumArr(v.tm)) ? <> · <b>{time}</b></> : null}
+      </div>
+    )
+  }
+  if (input === 'jeune_durations') {
+    const kind = row.label?.toLowerCase() || 'jeûne'
+    return <div className="rowtotal">Total du mois : <b>{jeuneCompletMonthTotal(report.values[row.id])}</b> jeûne(s) {kind} renseigné(s)</div>
+  }
+  return (
+    <div className="rowtotal">
+      Total du mois : <b>{t.nb}</b> fois · <b>{formatTm(t.tm, row.tmUnit)}</b>
+    </div>
+  )
+}
+
+const sumArr = (arr) => (arr || []).reduce((a, v) => a + (Number(v) || 0), 0)
+
+function ActivityRow({ row, report, w, setCell, setTitle, setDuration, settings, reveal }) {
   const v = report.values[row.id]
   const t = rowTotals(report, row.id)
   const gift = row.kind === 'gift'
+  const input = rowInput(row)
+
+  const pair = (left, right) => (
+    <>
+      <div className="pair">{left}{right}</div>
+      <ActivityRowFooter row={row} report={report} t={t} settings={settings} reveal={reveal} />
+    </>
+  )
+
+  if (input === 'hm') {
+    return (
+      <div className="arow">
+        <RowLabel row={row} />
+        {pair(
+          <NumberStepper label="Heures" value={v.nb[w]} max={999} onChange={(n) => setCell(row.id, 'nb', w, n)} />,
+          <NumberStepper label="Minutes" value={v.tm[w]} step={5} max={99999} onChange={(n) => setCell(row.id, 'tm', w, n)} />,
+        )}
+      </div>
+    )
+  }
+
+  if (input === 'nb_only') {
+    return (
+      <div className="arow">
+        <RowLabel row={row} />
+        <NumberStepper
+          label={row.nbHint ? `Nombre (${row.nbHint})` : 'Nombre'}
+          value={v.nb[w]}
+          max={999}
+          onChange={(n) => setCell(row.id, 'nb', w, n)}
+        />
+        <ActivityRowFooter row={row} report={report} t={t} settings={settings} reveal={reveal} />
+      </div>
+    )
+  }
+
+  if (input === 'litterature') {
+    return (
+      <div className="arow">
+        <RowLabel row={row} />
+        <div className="pair">
+          <NumberStepper label="Nombre de livres" value={v.nb[w]} max={99} onChange={(n) => setCell(row.id, 'nb', w, n)} />
+        </div>
+        <Field label="Titres des livres lus" optional htmlFor={`lit-${row.id}-${w}`} hint="Séparez par des virgules si plusieurs">
+          <textarea
+            id={`lit-${row.id}-${w}`}
+            className="textarea"
+            rows={2}
+            value={v.titles?.[w] || ''}
+            onChange={(e) => setTitle(row.id, w, e.target.value)}
+            placeholder="Ex. : Les Actes, Discipline spirituelle…"
+          />
+        </Field>
+        <ActivityRowFooter row={row} report={report} t={t} settings={settings} reveal={reveal} />
+      </div>
+    )
+  }
+
+  if (input === 'evangelisation') {
+    return (
+      <div className="arow">
+        <RowLabel row={row} />
+        <div className="grid grid-2">
+          <NumberStepper label="Sorties d'évangélisation" value={v.nb[w]} max={999} onChange={(n) => setCell(row.id, 'nb', w, n)} />
+          <NumberStepper label="Personnes gagnées à Christ" value={v.won[w]} max={999} onChange={(n) => setCell(row.id, 'won', w, n)} />
+          <NumberStepper label="Heures" value={v.hours[w]} max={999} onChange={(n) => setCell(row.id, 'hours', w, n)} />
+          <NumberStepper label="Minutes" value={v.tm[w]} step={5} max={99999} onChange={(n) => setCell(row.id, 'tm', w, n)} />
+        </div>
+        <ActivityRowFooter row={row} report={report} t={t} settings={settings} reveal={reveal} />
+      </div>
+    )
+  }
+
+  if (input === 'jeune_durations') {
+    return (
+      <JeuneDurationsRow row={row} report={report} w={w} setDuration={setDuration} setTitle={setTitle} settings={settings} reveal={reveal} />
+    )
+  }
+
   return (
     <div className="arow">
-      <div className="lab">
-        <span className="num">{row.num}</span>
-        <div className="grow">
-          {row.parent && <div className="parent">{row.parent}</div>}
-          <div className="bold">{row.label}</div>
-        </div>
-      </div>
-      <div className="pair">
+      <RowLabel row={row} />
+      {pair(
         <NumberStepper
           label={`Nb${row.nbHint ? ` (${row.nbHint})` : ''}`}
           value={v.nb[w]}
           max={999}
           onChange={(n) => setCell(row.id, 'nb', w, n)}
-        />
-        {gift ? (
+        />,
+        gift ? (
           <NumberStepper
             label={`Montant (${settings.devise})`}
             value={v.amount[w]}
@@ -65,14 +181,64 @@ function ActivityRow({ row, report, w, setCell, settings, reveal }) {
             max={row.tmUnit === 'h' ? 999 : 99999}
             onChange={(n) => setCell(row.id, 'tm', w, n)}
           />
+        ),
+      )}
+    </div>
+  )
+}
+
+function RowLabel({ row }) {
+  return (
+    <div className="lab">
+      <span className="num">{row.num}</span>
+      <div className="grow">
+        {row.parent && <div className="parent">{row.parent}</div>}
+        <div className="bold">{row.label}</div>
+      </div>
+    </div>
+  )
+}
+
+function JeuneDurationsRow({ row, report, w, setDuration, setTitle, settings, reveal }) {
+  const [durOpen, setDurOpen] = useState(false)
+  const v = report.values[row.id]
+  const t = rowTotals(report, row.id)
+  const kind = row.label?.toLowerCase() || 'jeûne'
+  return (
+    <div className="arow">
+      <RowLabel row={row} />
+      <div className={`acc ${durOpen ? 'open' : ''}`} style={{ marginTop: 8 }}>
+        <button type="button" className="acc-head" aria-expanded={durOpen} onClick={() => setDurOpen((o) => !o)}>
+          <span className="grow bold">Préciser la durée du jeûne {kind}</span>
+          <span className="xs muted">{jeuneCompletWeekTotal(v, w)} saisi(s) cette semaine</span>
+          <Icon name="ChevronDown" className="chev" />
+        </button>
+        {durOpen && (
+          <div className="acc-body stack-sm">
+            <div className="grid grid-2">
+              {JEUNE_DURATIONS.map((d) => (
+                <NumberStepper
+                  key={d.key}
+                  label={d.label}
+                  value={v.durations?.[d.key]?.[w]}
+                  max={99}
+                  onChange={(n) => setDuration(row.id, d.key, w, n)}
+                />
+              ))}
+            </div>
+            <Field label="Précision (autre durée)" optional htmlFor={`jca-${w}`}>
+              <input
+                id={`jca-${w}`}
+                className="input"
+                value={v.durationsAutre?.[w] || ''}
+                onChange={(e) => setTitle(row.id, w, e.target.value, 'durationsAutre')}
+                placeholder="Ex. : 15 jours"
+              />
+            </Field>
+          </div>
         )}
       </div>
-      <div className="rowtotal">
-        Total du mois : <b>{t.nb}</b> fois
-        {gift
-          ? <> · {settings.maskAmounts && !reveal ? '•••••' : formatAmount(t.amount, settings.devise)}</>
-          : <> · <b>{formatTm(t.tm, row.tmUnit)}</b></>}
-      </div>
+      <ActivityRowFooter row={row} report={report} t={t} settings={settings} reveal={reveal} />
     </div>
   )
 }
@@ -88,7 +254,9 @@ export default function ReportForm({ id }) {
   const dirty = useRef(false)
   const timer = useRef(null)
 
-  useEffect(() => { repo.getReport(id).then((r) => setReport(r)) }, [id])
+  useEffect(() => {
+    repo.getReport(id).then((r) => (r ? setReport(patchReportValues(r)) : setReport(null)))
+  }, [id])
 
   const persist = useCallback(async (r) => {
     setSaveState('saving')
@@ -112,7 +280,22 @@ export default function ReportForm({ id }) {
   }, [report, persist])
 
   const update = (fn) => { dirty.current = true; setReport((r) => fn(structuredClone(r))) }
-  const setCell = (rowId, field, w, val) => update((r) => { r.values[rowId][field][w] = val; return r })
+  const setCell = (rowId, field, w, val) => update((r) => {
+    if (!r.values[rowId][field]) r.values[rowId][field] = [null, null, null, null]
+    r.values[rowId][field][w] = val
+    return r
+  })
+  const setTitle = (rowId, w, val, key = 'titles') => update((r) => {
+    if (!r.values[rowId][key]) r.values[rowId][key] = ['', '', '', '']
+    r.values[rowId][key][w] = val
+    return r
+  })
+  const setDuration = (rowId, durKey, w, val) => update((r) => {
+    if (!r.values[rowId].durations) r.values[rowId].durations = {}
+    if (!r.values[rowId].durations[durKey]) r.values[rowId].durations[durKey] = [null, null, null, null]
+    r.values[rowId].durations[durKey][w] = val
+    return r
+  })
 
   if (report === undefined) return null
   if (report === null)
@@ -124,12 +307,7 @@ export default function ReportForm({ id }) {
   const wi = tab.startsWith('w') ? +tab[1] : -1
 
   const fillZeros = (w) => update((r) => {
-    for (const row of ALL_ROWS) {
-      const v = r.values[row.id]
-      if (v.nb[w] === null || v.nb[w] === '') v.nb[w] = 0
-      if (row.kind === 'gift') { if (v.amount[w] === null) v.amount[w] = 0 }
-      else if (v.tm[w] === null || v.tm[w] === '') v.tm[w] = 0
-    }
+    for (const row of ALL_ROWS) zeroWeekCells(r, row, w)
     return r
   })
 
@@ -143,11 +321,7 @@ export default function ReportForm({ id }) {
   const markComplete = async (zeros) => {
     clearTimeout(timer.current)
     let r = structuredClone(report)
-    if (zeros) for (let w = 0; w < 4; w++) for (const row of ALL_ROWS) {
-      const v = r.values[row.id]
-      if (v.nb[w] === null) v.nb[w] = 0
-      if (row.kind === 'gift') { if (v.amount[w] === null) v.amount[w] = 0 } else if (v.tm[w] === null) v.tm[w] = 0
-    }
+    if (zeros) for (let w = 0; w < 4; w++) for (const row of ALL_ROWS) zeroWeekCells(r, row, w)
     r.status = 'complete'
     dirty.current = false
     setReport(r)
@@ -229,7 +403,7 @@ export default function ReportForm({ id }) {
                   onChange={(e) => update((r) => { r.weeks[wi].to = e.target.value; return r })} />
               </Field>
             </div>
-            <p className="xs muted">Nb = nombre de fois · Tm = temps consacré. Toutes les rubriques sont facultatives : laissez vide ce qui ne vous concerne pas.</p>
+            <p className="xs muted">Chaque rubrique a sa propre saisie (heures/minutes, chapitres, sorties d'évangélisation, etc.). Tout est facultatif : laissez vide ce qui ne vous concerne pas.</p>
           </div>
 
           <div>
@@ -255,7 +429,7 @@ export default function ReportForm({ id }) {
                     <div className="acc-body">
                       {s.confidential && <p className="xs muted" style={{ marginTop: 10 }}><Icon name="Lock" size={12} /> Montants masqués à l'écran, exclus des graphiques et du PDF par défaut.</p>}
                       {s.rows.map((r) => (
-                        <ActivityRow key={r.id} row={{ kind: 'activity', ...r }} report={report} w={wi} setCell={setCell} settings={settings} reveal={reveal} />
+                        <ActivityRow key={r.id} row={{ kind: 'activity', ...r }} report={report} w={wi} setCell={setCell} setTitle={setTitle} setDuration={setDuration} settings={settings} reveal={reveal} />
                       ))}
                     </div>
                   )}
@@ -275,7 +449,7 @@ export default function ReportForm({ id }) {
 
       {tab === 'recap' && (
         <div className="stack-sm">
-          <p className="small muted">Totaux calculés automatiquement à partir des quatre semaines. Tm en minutes, sauf mention (h).</p>
+          <p className="small muted">Totaux calculés à partir des quatre semaines. Col. 1 / col. 2 selon la rubrique (voir le formulaire).</p>
           <div className="tablewrap">
             <table className="t">
               <thead>
@@ -294,15 +468,17 @@ export default function ReportForm({ id }) {
                     const t = rowTotals(report, r.id)
                     const gift = r.kind === 'gift'
                     const hide = settings.maskAmounts && !reveal
+                    const opts = { hideAmount: hide, devise: settings.devise, report }
+                    const [totA, totB] = recapMonthTotals({ kind: 'activity', ...r }, t, opts)
                     return (
                       <tr key={r.id}>
-                        <td><span className="xs muted">{r.num}. </span>{r.parent ? `${r.parent} : ` : ''}{r.label}{!gift && r.tmUnit === 'h' ? ' (h)' : ''}</td>
-                        {[0, 1, 2, 3].flatMap((w) => [
-                          <td key={`n${w}`}>{v.nb[w] ?? '–'}</td>,
-                          <td key={`t${w}`}>{gift ? (hide ? '•••' : v.amount[w] ?? '–') : v.tm[w] ?? '–'}</td>,
-                        ])}
-                        <td className="tot">{t.nb}</td>
-                        <td className="tot">{gift ? (hide ? '•••' : formatAmount(t.amount, settings.devise)) : formatTm(t.tm, r.tmUnit)}</td>
+                        <td><span className="xs muted">{r.num}. </span>{r.parent ? `${r.parent} : ` : ''}{r.label}{!gift && rowInput(r) === 'nb_tm' && r.tmUnit === 'h' ? ' (h)' : ''}</td>
+                        {[0, 1, 2, 3].flatMap((w) => {
+                          const [a, b] = recapWeekCells({ kind: 'activity', ...r }, v, w, opts)
+                          return [<td key={`n${w}`}>{a || '–'}</td>, <td key={`t${w}`}>{b || '–'}</td>]
+                        })}
+                        <td className="tot">{totA || '–'}</td>
+                        <td className="tot">{totB || '–'}</td>
                       </tr>
                     )
                   }),
