@@ -1,8 +1,9 @@
 # Contrat front → backend — Mon Parcours Spirituel
 
-Document pour le développeur **backend**. Le front ne parle qu’à `repo` (`src/data/storage.js`) : l’API doit exposer les **mêmes opérations** et les **mêmes objets JSON**.
+Document pour le développeur **backend**. Le front (application Expo, dossier `mobile/`) ne parle qu’à `repo` (`mobile/src/data/storage.js`) : l’API doit exposer les **mêmes opérations** et les **mêmes objets JSON**.
 
-Structure des rubriques : `src/data/rubriques.js` (source unique pour formulaire, PDF, graphiques).
+Structure des rubriques : `mobile/src/data/rubriques.js` (source unique pour formulaire, PDF, graphiques).
+En plus des champs décrits ici, chaque compte rendu porte `daily` (saisie jour par jour, facultative) et `valuesVersion` (version du format, actuellement `2`).
 
 ---
 
@@ -121,7 +122,7 @@ Index `0..3` = semaines 1 à 4.
 | `jeune_durations` | `durations`: `{ "3": [...], "5": [...], ... "autre": [...] }`, `durationsAutre`: `["", "", "", ""]` |
 | `gift` (dons) | `nb` + `amount` |
 
-Voir `emptyRowValues()` dans `src/data/calc.js`.
+Voir `emptyRowValues()` dans `mobile/src/data/calc.js`.
 
 ---
 
@@ -136,7 +137,7 @@ Voir `emptyRowValues()` dans `src/data/calc.js`.
 ## 7. Intégration front (quand l’API est prête)
 
 - Variable d’environnement : `VITE_API_URL`.
-- Remplacer le corps de `src/data/storage.js` par `fetch` + token.
+- Remplacer le corps de `mobile/src/data/storage.js` par `fetch` + token.
 - **Ne pas modifier** les pages si la signature `repo` et le JSON restent identiques.
 
 ---
