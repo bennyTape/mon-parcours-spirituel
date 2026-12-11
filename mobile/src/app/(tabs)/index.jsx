@@ -11,7 +11,7 @@ import { Legend, LineChart } from '../../components/charts'
 import { useStartReport } from '../../components/Shell'
 import { CHART_COLORS, C, GRAD, SHADOW } from '../../theme'
 import { CHART_METRICS, INDICATORS, MONTHS } from '../../data/rubriques'
-import { fmtStamp, indicatorTotals, monthKey, monthShort, progress, rowTotals } from '../../data/calc'
+import { fmtStamp, indicatorTotals, monthKey, monthShort, progress, rowChartValue } from '../../data/calc'
 
 const LOGO = require('../../../assets/images/logo-cmci.png')
 const PHOTOS = {
@@ -79,7 +79,7 @@ export default function Dashboard() {
   const trendSeries = CHART_METRICS.slice(0, 3).map((s, i) => ({ ...s, color: CHART_COLORS[i] }))
   const trendData = [...reports].sort((a, b) => monthKey(a) - monthKey(b)).slice(-6).map((r) => ({
     label: monthShort(r.month, r.year), full: `${MONTHS[r.month - 1]} ${r.year}`,
-    ...Object.fromEntries(trendSeries.map((s) => [s.key, rowTotals(r, s.key).nb])),
+    ...Object.fromEntries(trendSeries.map((s) => [s.key, rowChartValue(r, s.key)])),
   }))
 
   return (
@@ -102,11 +102,14 @@ export default function Dashboard() {
         <SectionHeading eyebrow="Ce mois-ci" title="Aperçu de vos activités" />
         {shown?.demo ? <DemoPill /> : null}
         {shown && shown !== current ? <T size={12.5} color={C.faint}>Dernier compte rendu : {MONTHS[shown.month - 1]} {shown.year}</T> : null}
-        {INDICATORS.map((ind) => (
-          <StatCard key={ind.id} image={PHOTOS[ind.id]} label={ind.label}
-            value={String(shown ? indicatorTotals(shown, ind).nb : 0)}
-            detail={ind.id === 'lecture' ? 'chapitres enregistrés' : 'fois enregistrées'} />
-        ))}
+        {INDICATORS.map((ind) => {
+          const t = shown ? indicatorTotals(shown, ind) : { nb: 0, extra: 0 }
+          return (
+            <StatCard key={ind.id} image={PHOTOS[ind.id]} label={ind.label}
+              value={String(t.nb).replace('.', ',')}
+              detail={t.extra ? `${ind.detail} · ${t.extra} ${ind.unitExtra}` : ind.detail} />
+          )
+        })}
       </View>
 
       <Panel>

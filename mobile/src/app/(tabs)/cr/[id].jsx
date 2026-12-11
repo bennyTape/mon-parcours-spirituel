@@ -3,8 +3,11 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'rea
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useApp } from '../../../store'
 import { repo } from '../../../data/storage'
-import { FORM_LABEL, MONTHS, SECTIONS } from '../../../data/rubriques'
-import { formatAmount, formatTm, missingRequired, monthLabel, progress, rowTotals, setDailyValue, weekDays, weekOfDay, weeksFor } from '../../../data/calc'
+import { FORM_LABEL, JEUNE_DURATIONS, MONTHS, SECTIONS } from '../../../data/rubriques'
+import {
+  formatAmount, formatHmTotal, formatTm, jeuneWeekTotal, missingRequired, monthLabel, patchReportValues, progress, rowHasActivity, rowInput, rowTotals,
+  setDailyValue, weekDays, weekOfDay, weeksFor,
+} from '../../../data/calc'
 import {
   Button, Confirm, Empty, Eyebrow, Field, Icon, Input, Notice, NumberInput, Panel, Progress, Row, Segmented, Select, T,
 } from '../../../components/ui'
@@ -18,40 +21,145 @@ const WEEKDAY = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam']
 const WEEKDAY_LONG = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
 const today0 = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()) }
 
-/** Une rubrique : nom, Nb, Tm (ou montant), total du mois (.activity-row, version mobile). */
-function ActivityRow({ row, report, metric, onChange, disabled, settings, first, showAmounts }) {
+const FieldLabel = ({ children }) => <T w="s" size={11.5} color="#8a989f">{children}</T>
+
+/** Un champ de saisie avec son libellé. `half` : deux par ligne. */
+function Cell({ label, half, children }) {
+  return (
+    <View style={[{ gap: 5 }, half ? { flexBasis: '46%', flexGrow: 1 } : { flex: 1 }]}>
+      <FieldLabel>{label}</FieldLabel>
+      {children}
+    </View>
+  )
+}
+
+/** Résumé du mois d'une rubrique, selon son mode de saisie : [valeur principale, détail]. */
+function monthSummary(row, report, t, settings, hide) {
+  const v = report.values[row.id]
+  switch (rowInput(row)) {
+    case 'gift': return [`${t.nb} fois`, hide ? '•••••' : formatAmount(t.amount, settings.devise)]
+    case 'hm': return [formatHmTotal(t.nb, t.tm), '']
+    case 'nb_only': return [`${t.nb} ${t.nb > 1 ? row.nbHint || '' : (row.nbHint || '').replace(/s$/, '')}`.trim(), '']
+    case 'litterature': return [`${t.nb} livre${t.nb > 1 ? 's' : ''}`, '']
+    case 'evangelisation': return [`${t.nb} sortie${t.nb > 1 ? 's' : ''}`, [t.hasWon ? `${t.won} âme(s) gagnée(s)` : '', t.hours || t.tm ? formatHmTotal(t.hours, t.tm) : ''].filter(Boolean).join(' · ')]
+    case 'jeune_durations': return [`${t.nb} jeûne${t.nb > 1 ? 's' : ''}`, (v.durationsAutre || []).some((x) => String(x || '').trim()) ? 'avec précisions' : '']
+    default: return [`${t.nb} fois`, formatTm(t.tm, row.tmUnit)]
+  }
+}
+
+/** Jeûne : nombre de jeûnes par durée (3, 5, 7… 40 jours), saisi pour la semaine. */
+function JeuneDurations({ row, v, week, disabled, onDuration, onText, daily }) {
+  const [open, setOpen] = useState(false)
+  const n = jeuneWeekTotal(v, week)
+  const kind = row.label.toLowerCase()
+  return (
+    <View style={{ borderWidth: 1, borderColor: '#e1e8eb', borderRadius: 10, overflow: 'hidden' }}>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: '#f7f9fa' }}>
+        <View style={{ flex: 1 }}>
+          <T w="s" size={13} color="#3c5360">Préciser la durée du jeûne {kind}</T>
+          <T size={11.5} color="#8a989f">{n} jeûne{n > 1 ? 's' : ''} cette semaine{daily ? ' · saisie pour toute la semaine' : ''}</T>
+        </View>
+        <Icon name={open ? 'ChevronUp' : 'ChevronDown'} size={18} color="#78909e" />
+      </Pressable>
+      {open ? (
+        <View style={{ padding: 12, gap: 12 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {JEUNE_DURATIONS.filter((d) => d.key !== 'autre').map((d) => (
+              <Cell key={d.key} half label={d.label}>
+                <NumberInput value={v.durations?.[d.key]?.[week]} onChange={(x) => onDuration(d.key, x)} disabled={disabled} max={99}
+                  label={`Jeûne ${kind} de ${d.label}, nombre`} />
+              </Cell>
+            ))}
+            <Cell half label="Autre durée">
+              <NumberInput value={v.durations?.autre?.[week]} onChange={(x) => onDuration('autre', x)} disabled={disabled} max={99}
+                label={`Jeûne ${kind} d'une autre durée, nombre`} />
+            </Cell>
+          </View>
+          <Cell label="Précision (autre durée)">
+            <Input value={v.durationsAutre?.[week] || ''} onChangeText={onText} editable={!disabled} placeholder="Ex. : 15 jours"
+              accessibilityLabel={`Jeûne ${kind}, précision sur la durée`} />
+          </Cell>
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+/** Une rubrique : nom, champs selon son mode de saisie, total du mois (.activity-row, version mobile). */
+function ActivityRow({ row, report, get, setNum, setWeekText, setDuration, week, daily, disabled, settings, first, showAmounts }) {
   const t = rowTotals(report, row.id)
-  const gift = row.kind === 'gift'
-  const hours = row.tmUnit === 'h'
+  const input = rowInput(row)
+  const v = report.values[row.id]
   const hide = settings.maskAmounts && !showAmounts
+  const name = FORM_LABEL[row.id]
+  const num = (key, props) => <NumberInput value={get(row.id, key)} onChange={(x) => setNum(row.id, key, x)} disabled={disabled} {...props} />
+  const [main, detail] = monthSummary(row, report, t, settings, hide)
+
+  let fields
+  if (input === 'hm') {
+    fields = (
+      <Row gap={10} align="flex-start">
+        <Cell label="Heures">{num('nb', { suffix: 'h', max: 999, label: `${name}, heures` })}</Cell>
+        <Cell label="Minutes">{num('tm', { suffix: 'min', max: 99999, label: `${name}, minutes` })}</Cell>
+      </Row>
+    )
+  } else if (input === 'nb_only') {
+    fields = <Cell label={`Nombre${row.nbHint ? ` de ${row.nbHint}` : ''}`}>{num('nb', { max: 999, suffix: row.nbHint, label: `${name}, nombre` })}</Cell>
+  } else if (input === 'litterature') {
+    fields = (
+      <View style={{ gap: 10 }}>
+        <Cell label="Nombre de livres">{num('nb', { max: 99, label: `${name}, nombre de livres` })}</Cell>
+        <Cell label={`Titres des livres lus${daily ? ' (pour la semaine)' : ''}`}>
+          <Input value={v.titles?.[week] || ''} onChangeText={(x) => setWeekText(row.id, 'titles', x)} editable={!disabled}
+            placeholder="Ex. : Les Actes, Discipline spirituelle…" accessibilityLabel={`${name}, titres des livres lus`} />
+        </Cell>
+      </View>
+    )
+  } else if (input === 'evangelisation') {
+    fields = (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Cell half label="Sorties">{num('nb', { max: 999, label: `${name}, sorties` })}</Cell>
+        <Cell half label="Âmes gagnées à Christ">{num('won', { max: 999, label: `${name}, personnes gagnées à Christ` })}</Cell>
+        <Cell half label="Heures">{num('hours', { suffix: 'h', max: 999, label: `${name}, heures` })}</Cell>
+        <Cell half label="Minutes">{num('tm', { suffix: 'min', max: 99999, label: `${name}, minutes` })}</Cell>
+      </View>
+    )
+  } else if (input === 'jeune_durations') {
+    fields = (
+      <JeuneDurations row={row} v={v} week={week} disabled={disabled} daily={daily}
+        onDuration={(k, x) => setDuration(row.id, k, x)} onText={(x) => setWeekText(row.id, 'durationsAutre', x)} />
+    )
+  } else {
+    const gift = input === 'gift'
+    const hours = row.tmUnit === 'h'
+    fields = (
+      <Row gap={10} align="flex-start">
+        <Cell label={`Nombre (Nb)${row.nbHint ? ` · ${row.nbHint}` : ''}`}>{num('nb', { max: 999, label: `${name}, nombre` })}</Cell>
+        <Cell label={gift ? 'Montant' : 'Temps (Tm)'}>
+          {gift
+            ? num('amount', { suffix: settings.devise, masked: hide, max: 999999999, label: `${name}, montant` })
+            : num('tm', { suffix: hours ? 'h' : 'min', decimals: hours, max: hours ? 999 : 99999, label: `${name}, temps en ${hours ? 'heures' : 'minutes'}` })}
+        </Cell>
+      </Row>
+    )
+  }
+
   return (
     <View style={{ paddingHorizontal: 14, paddingVertical: 15, borderTopWidth: first ? 0 : 1, borderTopColor: C.lineSoft, gap: 10 }}>
       <View>
-        <T w="s" size={14} color={C.body}>{FORM_LABEL[row.id]}</T>
-        {gift ? (
+        <T w="s" size={14} color={C.body}>{name}</T>
+        {input === 'gift' ? (
           <Row gap={4} style={{ marginTop: 3 }}>
             <Icon name="LockKeyhole" size={12} color="#a18b61" />
             <T w="m" size={11.5} color="#a18b61">montant privé</T>
           </Row>
         ) : null}
       </View>
-      <Row gap={10} align="flex-start">
-        <View style={{ flex: 1, gap: 5 }}>
-          <T w="s" size={11.5} color="#8a989f">Nombre (Nb){row.nbHint ? ` · ${row.nbHint}` : ''}</T>
-          <NumberInput value={metric.nb} onChange={(v) => onChange('nb', v)} disabled={disabled} max={999} label={`${FORM_LABEL[row.id]}, nombre`} />
-        </View>
-        <View style={{ flex: 1, gap: 5 }}>
-          <T w="s" size={11.5} color="#8a989f">{gift ? 'Montant' : 'Temps (Tm)'}</T>
-          {gift ? (
-            <NumberInput value={metric.amount} onChange={(v) => onChange('amount', v)} disabled={disabled} suffix={settings.devise} masked={hide} max={999999999} label={`${FORM_LABEL[row.id]}, montant`} />
-          ) : (
-            <NumberInput value={metric.tm} onChange={(v) => onChange('tm', v)} disabled={disabled} suffix={hours ? 'h' : 'min'} decimals={hours} max={hours ? 999 : 99999} label={`${FORM_LABEL[row.id]}, temps en ${hours ? 'heures' : 'minutes'}`} />
-          )}
-        </View>
-      </Row>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 9, borderRadius: 7, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: '#f4f8fa' }}>
-        <T w="b" size={13} color="#2c607f">{t.nb} fois</T>
-        <T size={12} color="#94a0a6">{gift ? (hide ? '•••••' : formatAmount(t.amount, settings.devise)) : formatTm(t.tm, row.tmUnit)}</T>
+      {fields}
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 9, rowGap: 2, borderRadius: 7, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: '#f4f8fa' }}>
+        <T w="b" size={13} color="#2c607f">{main}</T>
+        {detail ? <T size={12} color="#94a0a6">{detail}</T> : null}
         <T size={11.5} color="#b0bbc0" style={{ marginLeft: 'auto' }}>total du mois</T>
       </View>
     </View>
@@ -78,7 +186,7 @@ export default function ReportForm() {
   const panelY = useRef(0)
 
   const load = useCallback(async () => {
-    const r = await repo.getReport(id)
+    const r = patchReportValues(await repo.getReport(id))
     latest.current = r
     setReport(r)
     if (r) {
@@ -147,17 +255,15 @@ export default function ReportForm() {
   const dateObj = new Date(report.year, report.month - 1, day)
   const isNew = report.status === 'brouillon' && prog.percent === 0 && !report.infosSpeciales && !report.besoinPriere
 
-  const metricFor = (rowId) => {
-    if (mode === 'weekly') {
-      const v = report.values[rowId]
-      return { nb: v.nb[week], tm: v.tm[week], amount: v.amount?.[week] ?? null }
-    }
-    return report.daily?.[rowId]?.[day] || { nb: null, tm: null, amount: null }
-  }
-  const setMetric = (rowId, key, value) => update((r) => {
+  // Champs numériques : semaine (mode « toute la semaine ») ou jour (mode « jour par jour »).
+  const get = (rowId, key) => (mode === 'weekly' ? report.values[rowId][key]?.[week] : report.daily?.[rowId]?.[day]?.[key]) ?? null
+  const setNum = (rowId, key, value) => update((r) => {
     if (mode === 'weekly') { r.values[rowId][key][week] = value; return r }
     return setDailyValue(r, rowId, day, key, value)
   })
+  // Titres de livres, précision du jeûne et durées de jeûne : toujours saisis pour la semaine.
+  const setWeekText = (rowId, key, value) => update((r) => { r.values[rowId][key][week] = value; return r })
+  const setDuration = (rowId, k, value) => update((r) => { r.values[rowId].durations[k][week] = value; return r })
 
   const goWeek = (w) => {
     setWeek(w)
@@ -244,7 +350,7 @@ export default function ReportForm() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 7, gap: 4 }}>
             {SECTIONS.map((s, i) => {
               const on = i === section
-              const has = s.rows.some((r) => { const v = report.values[r.id]; return v.nb.some((x) => Number(x) > 0) || v.tm.some((x) => Number(x) > 0) || (v.amount || []).some((x) => Number(x) > 0) })
+              const has = s.rows.some((r) => rowHasActivity(report, { kind: 'activity', ...r }))
               return (
                 <Pressable key={s.id} onPress={() => goSection(i)} accessibilityRole="tab" accessibilityState={{ selected: on }}
                   style={{ minWidth: 170, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 9, backgroundColor: on ? C.blueSoft : 'transparent' }}>
@@ -348,8 +454,9 @@ export default function ReportForm() {
 
           <View style={{ borderWidth: 1, borderColor: '#e5ebee', borderRadius: 11, overflow: 'hidden' }}>
             {sec.rows.map((r, i) => (
-              <ActivityRow key={r.id} first={i === 0} row={{ kind: 'activity', ...r }} report={report} metric={metricFor(r.id)}
-                onChange={(k, v) => setMetric(r.id, k, v)} disabled={locked} settings={settings} showAmounts={showAmounts} />
+              <ActivityRow key={r.id} first={i === 0} row={{ kind: 'activity', ...r }} report={report} get={get} setNum={setNum}
+                setWeekText={setWeekText} setDuration={setDuration} week={week} daily={mode === 'daily'}
+                disabled={locked} settings={settings} showAmounts={showAmounts} />
             ))}
           </View>
 

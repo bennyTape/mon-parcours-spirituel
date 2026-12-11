@@ -2,8 +2,23 @@
 // 18 rubriques numérotées, regroupées en 8 sections. Les rubriques à sous-catégories
 // (11 à 15) ont une ligne par sous-catégorie, saisie séparément.
 //
-// tmUnit : unité de la colonne Tm ('min' ou 'h').
-// kind   : 'activity' (Nb + Tm) ou 'gift' (Nb + montant confidentiel, pas de Tm).
+// input  : mode de saisie par semaine (voir calc.emptyRowValues).
+// tmUnit : unité Tm pour le mode « nb_tm » classique ('min' ou 'h').
+// kind   : 'activity' ou 'gift' (Nb + montant confidentiel).
+
+/** Durées proposées pour jeûne partiel et jeûne complet (par semaine). */
+export const JEUNE_DURATIONS = [
+  { key: '3', label: '3 jrs' },
+  { key: '5', label: '5 jrs' },
+  { key: '7', label: '7 jrs' },
+  { key: '10', label: '10 jrs' },
+  { key: '14', label: '14 jrs' },
+  { key: '21', label: '21 jrs' },
+  { key: '28', label: '28 jrs' },
+  { key: '30', label: '30 jrs' },
+  { key: '40', label: '40 jrs' },
+  { key: 'autre', label: 'Autre' },
+]
 
 export const SECTIONS = [
   {
@@ -11,22 +26,22 @@ export const SECTIONS = [
     title: 'Activités personnelles',
     icon: 'Heart',
     rows: [
-      { id: 'priere_seul', num: 1, label: 'Prière seul', tmUnit: 'min' },
-      { id: 'priere_autres', num: 2, label: 'Prière avec les autres', tmUnit: 'min' },
-      { id: 'priere_conjoint', num: 3, label: 'Prière avec conjoint(e)', tmUnit: 'min' },
+      { id: 'priere_seul', num: 1, label: 'Prière seul', input: 'hm' },
+      { id: 'priere_autres', num: 2, label: 'Prière avec les autres', input: 'hm' },
+      { id: 'priere_conjoint', num: 3, label: 'Prière avec conjoint(e)', input: 'hm' },
       { id: 'meditation', num: 4, label: 'Méditation personnelle', tmUnit: 'min' },
-      { id: 'lecture', num: 5, label: 'Lecture biblique (chapitre)', tmUnit: 'min', nbHint: 'chapitres' },
-      { id: 'litterature', num: 6, label: 'Littérature chrétienne (autre)', tmUnit: 'min' },
+      { id: 'lecture', num: 5, label: 'Lecture biblique', input: 'nb_only', nbHint: 'chapitres' },
+      { id: 'litterature', num: 6, label: 'Littérature chrétienne', input: 'litterature', nbHint: 'livres' },
     ],
   },
   {
     id: 'mission',
-    title: 'Activités missionnaires et engagements',
+    title: 'Activités et engagement',
     icon: 'Megaphone',
     rows: [
-      { id: 'evangelisation', num: 7, label: 'Évangélisation', tmUnit: 'min' },
+      { id: 'evangelisation', num: 7, label: 'Évangélisation', input: 'evangelisation' },
       { id: 'repentance', num: 8, label: 'Repentance', tmUnit: 'min' },
-      { id: 'bapteme', num: 9, label: 'Baptême', tmUnit: 'min' },
+      { id: 'bapteme', num: 9, label: 'Baptême', input: 'nb_only', nbHint: 'baptêmes' },
       { id: 'retraite', num: 10, label: 'Retraite spirituelle', tmUnit: 'h' },
     ],
   },
@@ -44,8 +59,8 @@ export const SECTIONS = [
     title: 'Jeûne',
     icon: 'UtensilsCrossed',
     rows: [
-      { id: 'jeune_partiel', num: 12, parent: 'Jeûne', label: 'Partiel', tmUnit: 'h' },
-      { id: 'jeune_complet', num: 12, parent: 'Jeûne', label: 'Complet', tmUnit: 'h' },
+      { id: 'jeune_partiel', num: 12, parent: 'Jeûne', label: 'Partiel', input: 'jeune_durations' },
+      { id: 'jeune_complet', num: 12, parent: 'Jeûne', label: 'Complet', input: 'jeune_durations' },
     ],
   },
   {
@@ -74,8 +89,8 @@ export const SECTIONS = [
     title: 'Ministère',
     icon: 'Sparkles',
     rows: [
-      { id: 'ministere_conseils', num: 15, parent: 'Ministère', label: 'Conseils', tmUnit: 'min' },
-      { id: 'ministere_visites', num: 15, parent: 'Ministère', label: 'Visites', tmUnit: 'min' },
+      { id: 'ministere_conseils', num: 15, label: 'Ministère pastoral', tmUnit: 'min' },
+      { id: 'ministere_visites', num: 15, label: 'Visite aux frères', tmUnit: 'min' },
     ],
   },
   {
@@ -85,7 +100,7 @@ export const SECTIONS = [
     rows: [
       { id: 'culte_familial', num: 16, label: 'Culte familial', tmUnit: 'min' },
       { id: 'sommeil', num: 17, label: 'Sommeil', tmUnit: 'h', nbHint: 'nuits' },
-      { id: 'ecole_dimanche', num: 18, label: 'École du dimanche', tmUnit: 'min' },
+      { id: 'retraite_familiale', num: 18, label: 'Retraite familiale', tmUnit: 'min' },
     ],
   },
 ]
@@ -103,12 +118,12 @@ export const rowFullLabel = (r) => (r.parent ? `${r.parent} : ${r.label}` : r.la
 // sous-catégories additionnées (« Jeûne » = partiel + complet). Les dons ne figurent
 // jamais ici : séparation des données confidentielles.
 export const INDICATORS = [
-  { id: 'priere', label: 'Prière seul', rows: ['priere_seul'], icon: 'Heart', unitNb: 'fois' },
-  { id: 'meditation', label: 'Méditation personnelle', rows: ['meditation'], icon: 'Sparkles', unitNb: 'fois' },
-  { id: 'lecture', label: 'Lecture biblique', rows: ['lecture'], icon: 'BookOpen', unitNb: 'chapitres' },
-  { id: 'evangelisation', label: 'Évangélisation', rows: ['evangelisation'], icon: 'Megaphone', unitNb: 'fois' },
-  { id: 'jeune', label: 'Jeûne (partiel et complet)', rows: ['jeune_partiel', 'jeune_complet'], icon: 'UtensilsCrossed', unitNb: 'fois' },
-  { id: 'reunions', label: 'Participation aux réunions', rows: ['reunion_prieres', 'reunion_enseignement', 'reunion_adoration', 'reunion_dirigeants'], icon: 'Church', unitNb: 'fois' },
+  { id: 'priere', label: 'Prière seul', rows: ['priere_seul'], icon: 'Heart', timeFromHm: true, detail: 'heures de prière' },
+  { id: 'meditation', label: 'Méditation personnelle', rows: ['meditation'], icon: 'Sparkles', detail: 'fois enregistrées' },
+  { id: 'lecture', label: 'Lecture biblique', rows: ['lecture'], icon: 'BookOpen', detail: 'chapitres lus' },
+  { id: 'evangelisation', label: 'Évangélisation', rows: ['evangelisation'], icon: 'Megaphone', detail: 'sorties', unitExtra: 'âme(s) gagnée(s)' },
+  { id: 'jeune', label: 'Jeûne (partiel et complet)', rows: ['jeune_partiel', 'jeune_complet'], icon: 'UtensilsCrossed', detail: 'jeûnes enregistrés' },
+  { id: 'reunions', label: 'Participation aux réunions', rows: ['reunion_prieres', 'reunion_enseignement', 'reunion_adoration', 'reunion_dirigeants'], icon: 'Church', detail: 'fois enregistrées' },
 ]
 
 export const CHARTABLE_ROWS = ALL_ROWS.filter((r) => r.kind !== 'gift')
@@ -126,7 +141,7 @@ export const STATUS = {
 
 // Rubriques proposées dans les courbes de l'historique (ordre de la maquette, couleur fixe par rubrique).
 export const CHART_METRICS = [
-  { key: 'priere_seul', name: 'Prière seul' },
+  { key: 'priere_seul', name: 'Prière seul (h)' },
   { key: 'lecture', name: 'Lecture biblique' },
   { key: 'evangelisation', name: 'Évangélisation' },
   { key: 'meditation', name: 'Méditation' },
@@ -141,8 +156,8 @@ export const SHORT_LABEL = {
   bapteme: 'Baptême', retraite: 'Retraite', rencontre_faiseur: 'Rencontre accompagnateur', rencontre_disciple: 'Rencontre disciple',
   jeune_partiel: 'Jeûne partiel', jeune_complet: 'Jeûne complet', reunion_prieres: 'Réunion de prières',
   reunion_enseignement: 'Enseignement', reunion_adoration: 'Adoration', reunion_dirigeants: 'Dirigeants',
-  ministere_conseils: 'Conseils', ministere_visites: 'Visites', culte_familial: 'Culte familial', sommeil: 'Sommeil',
-  ecole_dimanche: 'École du dimanche',
+  ministere_conseils: 'Ministère pastoral', ministere_visites: 'Visite aux frères', culte_familial: 'Culte familial', sommeil: 'Sommeil',
+  retraite_familiale: 'Retraite familiale',
 }
 
 // Libellés du formulaire, numérotés comme la fiche (11a, 11b…), formulés comme la maquette.
@@ -151,7 +166,7 @@ const FORM_NAME = {
   jeune_partiel: 'Jeûne partiel', jeune_complet: 'Jeûne complet',
   reunion_prieres: 'Réunion de prières', reunion_enseignement: "Réunion d'enseignement",
   reunion_adoration: "Réunion d'adoration", reunion_dirigeants: 'Réunion dirigeants / anciens',
-  don_dime: 'Dîme et offrandes', don_autres: 'Autres dons', ministere_conseils: 'Conseils', ministere_visites: 'Visites',
+  don_dime: 'Dîme et offrandes', don_autres: 'Autres dons'
 }
 export const FORM_LABEL = (() => {
   const out = {}

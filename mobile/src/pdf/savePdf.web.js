@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf'
 import { autoTable } from 'jspdf-autotable'
 import { SECTIONS, MONTHS } from '../data/rubriques'
-import { fmtShort, rowTotals, formatMinutes, fileName } from '../data/calc'
+import { fmtShort, rowTotals, fileName, recapWeekCells, recapMonthTotals, rowInput } from '../data/calc'
 import { saveFile } from '../utils/saveFile'
 
 // Génère un VRAI document PDF vectoriel (texte sélectionnable), format A4 portrait,
@@ -103,22 +103,19 @@ export function buildPdf(report, { blank = false, includeAmounts = false, devise
         body.push([{ content: String(r.num), styles: { halign: 'center' } }, { content: `${r.parent} :`, colSpan: 11, styles: { fontStyle: 'bold' } }])
       }
       const isGift = r.kind === 'gift'
-      const unit = isGift ? '' : r.tmUnit === 'h' ? ' (h)' : ''
+      const unit = isGift ? '' : rowInput(r) === 'nb_tm' && r.tmUnit === 'h' ? ' (h)' : ''
       const label = (r.parent ? '   – ' : '') + r.label + unit
       const v = report?.values?.[r.id]
+      // Les deux colonnes de chaque semaine dépendent du mode de saisie de la rubrique.
+      const opts = { hideAmount: !includeAmounts, devise, report }
       const cells = []
       for (let w = 0; w < 4; w++) {
-        cells.push(blank ? '' : cell(v?.nb[w]))
-        if (isGift) cells.push(blank ? '' : includeAmounts ? cell(v?.amount?.[w]) : (v?.nb[w] ? '•' : ''))
-        else cells.push(blank ? '' : cell(v?.tm[w]))
+        if (blank) { cells.push('', ''); continue }
+        const [a, b] = recapWeekCells(r, v, w, opts)
+        cells.push(cell(a), cell(b))
       }
       let totNb = '', totTm = ''
-      if (!blank && report) {
-        const t = rowTotals(report, r.id)
-        totNb = t.hasNb ? String(t.nb) : ''
-        if (isGift) totTm = includeAmounts && t.amount ? `${new Intl.NumberFormat('fr-FR').format(t.amount).replace(/ | /g, ' ')}` : ''
-        else if (t.hasTm) totTm = r.tmUnit === 'h' ? `${+t.tm.toFixed(1)} h` : formatMinutes(t.tm)
-      }
+      if (!blank && report) [totNb, totTm] = recapMonthTotals(r, rowTotals(report, r.id), opts)
       body.push([
         { content: r.parent ? '' : String(r.num), styles: { halign: 'center' } },
         label,
@@ -152,8 +149,8 @@ export function buildPdf(report, { blank = false, includeAmounts = false, devise
   doc.setFontSize(6.8)
   doc.setTextColor(100, 110, 125)
   const legend = includeAmounts
-    ? `Nb : nombre de fois · Tm : temps en minutes, sauf mention (h) en heures · Dons : la colonne Tm indique le montant (${devise}).`
-    : 'Nb : nombre de fois · Tm : temps en minutes, sauf mention (h) en heures · Dons : montants non inclus (confidentiels).'
+    ? `Les deux colonnes de chaque semaine dépendent de la rubrique (heures et minutes, chapitres, sorties d'évangélisation, livres, durées de jeûne…) · Dons : 2e colonne = montant (${devise}).`
+    : "Les deux colonnes de chaque semaine dépendent de la rubrique (heures et minutes, chapitres, sorties d'évangélisation, livres, durées de jeûne…) · Dons : montants non inclus (confidentiels)."
   doc.text(legend, M, y)
   y += 4
 

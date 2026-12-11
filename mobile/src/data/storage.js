@@ -8,6 +8,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from 'expo-secure-store'
 import * as Crypto from 'expo-crypto'
+import { patchReportValues } from './calc'
 import { Platform } from 'react-native'
 
 const PREFIX = 'mps.v1.'
@@ -54,12 +55,13 @@ export const repo = {
   async getSettings() { return { ...DEFAULT_SETTINGS, ...(await read('settings', {})) } },
   async saveSettings(s) { await write('settings', s); return s },
 
+  // Les fiches enregistrées avec une ancienne structure de rubriques sont remises au format actuel à la lecture.
   async listReports() {
-    return (await read('reports', [])).sort((a, b) => b.year - a.year || b.month - a.month)
+    return (await read('reports', [])).map(patchReportValues).sort((a, b) => b.year - a.year || b.month - a.month)
   },
-  async getReport(id) { return (await read('reports', [])).find((r) => r.id === id) || null },
+  async getReport(id) { return patchReportValues((await read('reports', [])).find((r) => r.id === id) || null) },
   async findByMonth(year, month) {
-    return (await read('reports', [])).find((r) => r.year === year && r.month === month) || null
+    return patchReportValues((await read('reports', [])).find((r) => r.year === year && r.month === month) || null)
   },
   saveReport(report) {
     return serial(async () => {

@@ -3,6 +3,7 @@
 Document pour le développeur **backend**. Le front ne parle qu’à `repo` (`src/data/storage.js`) : l’API doit exposer les **mêmes opérations** et les **mêmes objets JSON**.
 
 Structure des rubriques : `src/data/rubriques.js` (source unique pour formulaire, PDF, graphiques).
+L'application Expo (`mobile/src/data/rubriques.js`) utilise exactement les mêmes rubriques et le même format de `values`. Elle ajoute deux champs à chaque compte rendu : `daily` (saisie jour par jour, facultative) et `valuesVersion` (version du format, actuellement `2`).
 
 ---
 

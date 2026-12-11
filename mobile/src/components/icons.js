@@ -18,6 +18,7 @@ import Pencil from 'lucide-react-native/icons/pencil'
 import ChevronRight from 'lucide-react-native/icons/chevron-right'
 import ChevronLeft from 'lucide-react-native/icons/chevron-left'
 import ChevronDown from 'lucide-react-native/icons/chevron-down'
+import ChevronUp from 'lucide-react-native/icons/chevron-up'
 import LockKeyhole from 'lucide-react-native/icons/lock-keyhole'
 import LockKeyholeOpen from 'lucide-react-native/icons/lock-keyhole-open'
 import Save from 'lucide-react-native/icons/save'
@@ -59,4 +60,4 @@ import Share2 from 'lucide-react-native/icons/share-2'
 import MessageSquareText from 'lucide-react-native/icons/message-square-text'
 import HandCoins from 'lucide-react-native/icons/hand-coins'
 
-export const ICONS = { LayoutDashboard, FilePlus2, FileText, ChartColumn, CircleUserRound, Settings, ShieldCheck, Menu, House, Plus, TrendingUp, CalendarDays, FileClock, Check, Pencil, ChevronRight, ChevronLeft, ChevronDown, LockKeyhole, LockKeyholeOpen, Save, Eye, EyeOff, Download, FileDown, Search, Ellipsis, Trash2, Info, Clock3, Activity, HandHeart, UsersRound, HeartHandshake, Sparkles, X, BookOpen, FingerprintPattern, Database, Send, Coins, Upload, KeyRound, User, CircleAlert, TriangleAlert, RotateCcw, CircleCheck, Mail, Phone, Church, Minus, Lock, FileCheck2, HardDrive, Share2, MessageSquareText, HandCoins }
+export const ICONS = { LayoutDashboard, FilePlus2, FileText, ChartColumn, CircleUserRound, Settings, ShieldCheck, Menu, House, Plus, TrendingUp, CalendarDays, FileClock, Check, Pencil, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, LockKeyhole, LockKeyholeOpen, Save, Eye, EyeOff, Download, FileDown, Search, Ellipsis, Trash2, Info, Clock3, Activity, HandHeart, UsersRound, HeartHandshake, Sparkles, X, BookOpen, FingerprintPattern, Database, Send, Coins, Upload, KeyRound, User, CircleAlert, TriangleAlert, RotateCcw, CircleCheck, Mail, Phone, Church, Minus, Lock, FileCheck2, HardDrive, Share2, MessageSquareText, HandCoins }

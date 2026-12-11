@@ -1,5 +1,5 @@
 import { SECTIONS, MONTHS } from '../data/rubriques'
-import { fmtShort, rowTotals, formatMinutes, groupDigits } from '../data/calc'
+import { fmtShort, rowTotals, rowInput, recapWeekCells, recapMonthTotals } from '../data/calc'
 
 // Fiche mensuelle au format A4 portrait, en HTML/CSS. Le même document sert à l'aperçu (WebView)
 // et à la génération du PDF réel (expo-print → texte vectoriel, sélectionnable, imprimable).
@@ -31,28 +31,23 @@ export function buildFicheHtml(report, { blank = false, includeAmounts = false, 
       }
       const gift = r.kind === 'gift'
       const v = report?.values?.[r.id]
+      // Les deux colonnes de chaque semaine dépendent du mode de saisie de la rubrique.
+      const opts = { hideAmount: !includeAmounts, devise, report }
       let cells = ''
       for (let w = 0; w < 4; w++) {
-        cells += `<td class="c">${blank ? '' : cell(v?.nb[w])}</td>`
-        const second = blank ? '' : gift ? (includeAmounts ? cell(v?.amount?.[w]) : v?.nb[w] ? '&bull;' : '') : cell(v?.tm[w])
-        cells += `<td class="c">${second}</td>`
+        const [a, b] = blank ? ['', ''] : recapWeekCells(r, v, w, opts)
+        cells += `<td class="c">${cell(a)}</td><td class="c">${b === '•' ? '&bull;' : cell(b)}</td>`
       }
-      let totNb = '', totTm = ''
-      if (!blank && report) {
-        const t = rowTotals(report, r.id)
-        totNb = t.hasNb ? String(t.nb) : ''
-        if (gift) totTm = includeAmounts && t.amount ? groupDigits(t.amount) : ''
-        else if (t.hasTm) totTm = r.tmUnit === 'h' ? `${+t.tm.toFixed(1)} h` : formatMinutes(t.tm)
-      }
-      const label = `${r.parent ? '&ndash; ' : ''}${esc(r.label)}${!gift && r.tmUnit === 'h' ? ' (h)' : ''}`
-      body += `<tr><td class="c">${r.parent ? '' : r.num}</td><td class="l">${label}</td>${cells}<td class="c tot">${totNb}</td><td class="c tot">${esc(totTm)}</td></tr>`
+      const [totNb, totTm] = !blank && report ? recapMonthTotals(r, rowTotals(report, r.id), opts) : ['', '']
+      const label = `${r.parent ? '&ndash; ' : ''}${esc(r.label)}${!gift && rowInput(r) === 'nb_tm' && r.tmUnit === 'h' ? ' (h)' : ''}`
+      body += `<tr><td class="c">${r.parent ? '' : r.num}</td><td class="l">${label}</td>${cells}<td class="c tot">${esc(totNb)}</td><td class="c tot">${esc(totTm)}</td></tr>`
     }
   })
 
   const info = (label, value) => `<div><b>${label} :</b> ${f(value)}</div>`
   const legend = includeAmounts
-    ? `Nb : nombre de fois &middot; Tm : temps en minutes, sauf mention (h) en heures &middot; Dons : la colonne Tm indique le montant (${esc(devise)}).`
-    : 'Nb : nombre de fois &middot; Tm : temps en minutes, sauf mention (h) en heures &middot; Dons : montants non inclus (confidentiels).'
+    ? `Les deux colonnes de chaque semaine d&eacute;pendent de la rubrique (heures et minutes, chapitres, sorties d'&eacute;vang&eacute;lisation, livres, dur&eacute;es de je&ucirc;ne&hellip;) &middot; Dons : 2e colonne = montant (${esc(devise)}).`
+    : "Les deux colonnes de chaque semaine d&eacute;pendent de la rubrique (heures et minutes, chapitres, sorties d'&eacute;vang&eacute;lisation, livres, dur&eacute;es de je&ucirc;ne&hellip;) &middot; Dons : montants non inclus (confidentiels)."
   const gen = new Date().toLocaleDateString('fr-FR')
 
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
@@ -73,7 +68,7 @@ th, td { border: .5px solid #cdd8e0; padding: 2px 2px; vertical-align: middle }
 th { background: #1c4e79; color: #fff; font-size: 7px }
 th.g { background: #c0923b }
 th .sub { font-weight: 400; font-size: 6.3px }
-td.c { text-align: center }
+td.c { text-align: center; word-wrap: break-word; font-size: 7.4px }
 td.l { text-align: left; padding-left: 4px }
 td.par { font-weight: 700 }
 tr.sec td { background: #eaf3f8; color: #1c4e79; font-weight: 700; font-size: 7px }

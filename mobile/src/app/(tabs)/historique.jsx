@@ -4,12 +4,15 @@ import { useApp } from '../../store'
 import Screen from '../../components/Screen'
 import { Chip, DemoPill, Empty, Icon, Notice, PageTitle, Panel, Row, SectionHeading, Select, SummaryCard, T } from '../../components/ui'
 import { BarChart, LineChart, TimeBars } from '../../components/charts'
-import { CHART_METRICS, CHARTABLE_ROWS, MONTHS, SHORT_LABEL } from '../../data/rubriques'
-import { monthKey, monthShort, rowTmMinutes, rowTotals, totalTimeMinutes } from '../../data/calc'
+import { CHART_METRICS, CHARTABLE_ROWS, MONTHS, ROW_BY_ID, SHORT_LABEL } from '../../data/rubriques'
+import { monthKey, monthShort, rowChartValue, rowHasActivity, rowInput, rowTmMinutes, totalTimeMinutes } from '../../data/calc'
 import { C, CHART_COLORS } from '../../theme'
 
 const hm = (min) => `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`
-const TIME_ROWS = ['priere_seul', 'meditation', 'lecture', 'evangelisation', 'reunion_prieres']
+// Rubriques dont on saisit un temps (la lecture biblique se compte en chapitres).
+const TIME_ROWS = ['priere_seul', 'priere_autres', 'meditation', 'evangelisation', 'reunion_prieres']
+// Ce que mesure la colonne, selon le mode de saisie de la rubrique.
+const barUnit = (row) => ({ hm: 'Heures', nb_only: `Nombre de ${row.nbHint || 'fois'}`, litterature: 'Nombre de livres', evangelisation: 'Nombre de sorties', jeune_durations: 'Nombre de jeûnes' }[rowInput(row)] || 'Nombre de fois')
 const COLOR = Object.fromEntries(CHART_METRICS.map((m, i) => [m.key, CHART_COLORS[i]]))
 
 export default function History() {
@@ -26,16 +29,16 @@ export default function History() {
 
   const filtered = useMemo(() => reports.filter((r) => r.year >= from).sort((a, b) => monthKey(a) - monthKey(b)), [reports, from])
   const totalMin = filtered.reduce((a, r) => a + totalTimeMinutes(r), 0)
-  const followed = CHARTABLE_ROWS.filter((row) => filtered.some((r) => rowTotals(r, row.id).nb > 0)).length
+  const followed = CHARTABLE_ROWS.filter((row) => filtered.some((r) => rowHasActivity(r, row))).length
   const hasDemo = filtered.some((r) => r.demo)
 
   const toggle = (k) => setSelected((cur) => (cur.includes(k) ? (cur.length > 1 ? cur.filter((x) => x !== k) : cur) : [...cur.slice(-4), k]))
   const series = CHART_METRICS.filter((m) => selected.includes(m.key)).map((m) => ({ ...m, color: COLOR[m.key] }))
   const lineData = filtered.map((r) => ({
     label: monthShort(r.month, r.year), full: `${MONTHS[r.month - 1]} ${r.year}`,
-    ...Object.fromEntries(series.map((s) => [s.key, rowTotals(r, s.key).nb])),
+    ...Object.fromEntries(series.map((s) => [s.key, rowChartValue(r, s.key)])),
   }))
-  const barData = filtered.slice(-6).map((r) => ({ label: monthShort(r.month, r.year).split(' ')[0], value: rowTotals(r, barRow).nb }))
+  const barData = filtered.slice(-6).map((r) => ({ label: monthShort(r.month, r.year).split(' ')[0], value: rowChartValue(r, barRow) }))
   const timeItems = TIME_ROWS.map((k) => ({ key: k, label: SHORT_LABEL[k], minutes: filtered.reduce((a, r) => a + rowTmMinutes(r, k), 0) }))
 
   return (
@@ -90,7 +93,7 @@ export default function History() {
           <Select compact label="Rubrique comparée" value={barRow} onChange={setBarRow} options={CHARTABLE_ROWS.map((r) => [r.id, SHORT_LABEL[r.id] || r.label])} />
         </View>
         {filtered.length ? <BarChart data={barData} /> : <T size={13} color={C.muted} style={{ marginTop: 16 }}>Aucune donnée sur cette période.</T>}
-        <T size={11.5} color="#89979e" style={{ marginTop: 12 }}>Nombre de fois, sur les {Math.min(6, filtered.length)} derniers mois de la période.</T>
+        <T size={11.5} color="#89979e" style={{ marginTop: 12 }}>{barUnit(ROW_BY_ID[barRow])}, sur les {Math.min(6, filtered.length)} derniers mois de la période.</T>
       </Panel>
 
       <Panel>
